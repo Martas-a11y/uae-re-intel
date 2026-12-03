@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UAE Real Estate Intelligence — Keyword & Issue Database</title>
+<style>
+:root{--bg:#0e1117;--bg2:#161b25;--bg3:#1d2430;--line:#2a3242;--txt:#e6edf3;--mut:#8b949e;
+--acc:#4f8ef7;--acc2:#2ea043;--warn:#d29922;--dang:#f85149;--pur:#a371f7}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--txt);font:14px/1.5 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;min-height:100vh}
+button{cursor:pointer;font:inherit}
+input,select{font:inherit;background:var(--bg3);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+input:focus,select:focus{outline:1px solid var(--acc)}
+::placeholder{color:var(--mut)}
+.hidden{display:none!important}
+/* ---------- login ---------- */
+#login{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(1200px 600px at 50% -10%,#1b2435,#0e1117);z-index:100}
+#login .card{width:min(420px,92vw);background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:34px 30px;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+#login h1{font-size:20px;margin-bottom:6px}
+#login p{color:var(--mut);font-size:12.5px;margin-bottom:18px}
+#login input{width:100%;margin-bottom:12px}
+#login button{width:100%;background:var(--acc);color:#fff;border:none;border-radius:8px;padding:11px;font-weight:600}
+#login button:disabled{opacity:.5;cursor:wait}
+#loginErr{color:var(--dang);font-size:12.5px;margin-top:10px;min-height:18px}
+/* ---------- shell ---------- */
+#app{display:none}
+header{position:sticky;top:0;z-index:50;background:rgba(14,17,23,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:0 18px;display:flex;align-items:center;gap:14px;height:52px}
+header .logo{font-weight:700;font-size:15px;white-space:nowrap}
+header .logo span{color:var(--acc)}
+nav{display:flex;gap:2px;overflow-x:auto;flex:1}
+nav button{background:none;border:none;color:var(--mut);padding:8px 12px;border-radius:6px;white-space:nowrap;font-size:13px}
+nav button.on{color:var(--txt);background:var(--bg3)}
+nav button:hover{color:var(--txt)}
+#logout{background:none;border:1px solid var(--line);color:var(--mut);border-radius:6px;padding:6px 10px;font-size:12px;white-space:nowrap}
+main{max-width:1280px;margin:0 auto;padding:20px 16px 60px}
+h2{font-size:19px;margin:18px 0 4px}
+.sub{color:var(--mut);font-size:12.5px;margin-bottom:14px}
+/* ---------- cards ---------- */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:14px 0}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card .v{font-size:22px;font-weight:700;margin-top:4px}
+.card .l{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+.card .d{color:var(--mut);font-size:11px;margin-top:4px}
+/* ---------- table ---------- */
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.toolbar input[type=text]{min-width:220px;flex:1}
+table{width:100%;border-collapse:collapse;background:var(--bg2);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:13px}
+th{background:var(--bg3);color:var(--mut);text-align:left;padding:9px 12px;font-weight:600;border-bottom:1px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none}
+td{padding:8px 12px;border-bottom:1px solid #212a38;vertical-align:top;word-break:break-word}
+tr:hover td{background:#1a2130}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+.tag.i{background:#1f3a5f;color:#79b4ff}.tag.t{background:#1f4a2c;color:#5dd37c}
+.tag.q{background:#44301b;color:#e3b34e}.tag.c{background:#3d2f5c;color:#c8a2ff}
+.tag.m{background:#4a3a3a;color:#f2a3a3}.tag.n{background:#2a3242;color:#9aa4b2}
+.kd{font-weight:700;text-align:right}
+.kd.e{color:var(--acc2)}.kd.m{color:var(--warn)}.kd.h{color:var(--dang)}
+.bar{height:5px;border-radius:3px;background:#253044;min-width:70px;position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#2ea043,#d29922,#f85149)}
+.pager{display:flex;gap:6px;align-items:center;margin:12px 0;color:var(--mut);flex-wrap:wrap}
+.pager button{background:var(--bg3);border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:5px 10px;font-size:12px}
+.pager button:disabled{opacity:.4;cursor:default}
+.dlBtn{background:var(--acc2);border:none;color:#fff;border-radius:6px;padding:8px 14px;font-size:12.5px;font-weight:600;white-space:nowrap}
+#corWrap{position:relative;height:640px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg2)}
+#corInner{position:relative}
+/* virtual scroll */
+#vsWrap{position:relative;height:560px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg2)}
+#vsInner{position:relative}
+.vrow{display:grid;grid-template-columns:2.2fr .55fr .55fr .55fr .55fr .9fr .7fr .6fr;gap:8px;padding:0 12px;border-bottom:1px solid #212a38;font-size:12.5px;align-items:center}
+.vrow>div{padding:7px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vrow.hd{position:sticky;top:0;background:var(--bg3);color:var(--mut);font-weight:600;z-index:2;font-size:12px}
+/* kd bars */
+.mini{font-size:11px;color:var(--mut)}
+.detail{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:10px;max-height:340px;overflow:auto}
+.detail h4{margin:10px 0 6px;font-size:14px}
+.detail .full{white-space:pre-wrap;font-size:12.5px;color:#c9d4e3}
+.acc{background:var(--bg3);border:none;color:var(--txt);text-align:left;padding:10px 14px;border-radius:8px;width:100%;margin:4px 0;display:flex;justify-content:space-between;gap:10px}
+.acc .arw{color:var(--mut)}
+.acc:hover{background:#232b3a}
+.painrow{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:10px 0}
+.painrow .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.painrow .name{font-weight:700;font-size:14.5px;color:#79b4ff}
+.badge{display:inline-block;background:var(--bg3);border:1px solid var(--line);padding:2px 10px;border-radius:14px;font-size:11px;color:var(--mut);margin:0 6px 6px 0}
+.tree .em{font-weight:700;color:#79b4ff;font-size:14.5px;margin:16px 0 6px}
+.tree .ar{display:inline-block;background:var(--bg3);border:1px solid var(--line);padding:4px 10px;border-radius:8px;font-size:12px;margin:3px 4px}
+.filecard{display:flex;justify-content:space-between;gap:12px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:8px 0;flex-wrap:wrap;align-items:center}
+.filecard .nm{font-weight:600;font-size:13px;word-break:break-all}
+.filecard .ds{color:var(--mut);font-size:12px;margin-top:3px;max-width:720px}
+.filecard a.dl{background:var(--acc);color:#fff;text-decoration:none;padding:6px 14px;border-radius:6px;font-size:12px;white-space:nowrap}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--acc2);color:#fff;padding:10px 22px;border-radius:8px;font-size:13px;z-index:200;opacity:0;transition:opacity .3s}
+code{background:var(--bg3);padding:2px 7px;border-radius:5px;font-size:12px;font-family:ui-monospace,monospace;color:#c8a2ff;word-break:break-all}
+.section{margin-top:26px}
+h3{font-size:15px;margin:14px 0 8px;color:#bcd}
+pre{background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;font-size:11.5px;font-family:ui-monospace,monospace;color:#a8d0ff}
+@media(max-width:720px){.vrow{grid-template-columns:2fr .6fr .6fr .9fr .7fr}.vrow>div:nth-child(7),.vrow>div:nth-child(8){display:none}header{height:auto;flex-wrap:wrap;padding:8px 12px}main{padding:14px 10px 50px}}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="card">
+    <h1>🏢 UAE Real Estate <span style="color:var(--acc)">Intelligence</span></h1>
+    <p>Keyword · KD · Volume · Queries · Issues · Platforms · Areas · Arabic<br>Password required — all data AES-256 encrypted, decrypted locally in your browser.</p>
+    <input id="pw" type="password" placeholder="Access password" autofocus>
+    <button id="go">Unlock Database</button>
+    <div id="loginErr"></div>
+    <div id="ldg" class="hidden" style="color:var(--mut);font-size:12px;margin-top:10px">Decrypting… first load may take ~10s</div>
+  </div>
+</div>
+
+<div id="app">
+<header>
+  <div class="logo">🏢 UAE<span>RE</span> Intel</div>
+  <nav id="nav">
+    <button data-v="dash" class="on">Dashboard</button>
+    <button data-v="corpus">📊 Master Corpus (9.63M)</button>
+    <button data-v="kw">Keyword Explorer</button>
+    <button data-v="q">Questions</button>
+    <button data-v="pain">Issues &amp; Pains</button>
+    <button data-v="ev">User Evidence</button>
+    <button data-v="tree">Emirate → Area</button>
+    <button data-v="plat">Platforms</button>
+    <button data-v="ar">Arabic</button>
+    <button data-v="auto">Autocomplete</button>
+    <button data-v="comp">Competitors</button>
+    <button data-v="files">Files</button>
+    <button data-v="api">AI Agent</button>
+  </nav>
+  <button id="logout">Lock</button>
+</header>
+<main>
+
+<!-- ============ DASHBOARD ============ -->
+<section id="v-dash" class="view">
+<h2>Dashboard — UAE Real Estate Knowledge Base</h2>
+<div class="sub">Every number below comes directly from the 56 source files in the Drive folder. Nothing estimated, nothing dropped.</div>
+<div class="grid" id="dgrid"></div>
+
+<div class="section"><h3>Keyword Difficulty distribution (metrics universe)</h3><div id="kdbins"></div></div>
+<div class="section"><h3>Search intent mix</h3><div id="intents"></div></div>
+<div class="section"><h3>Top 15 issues by total search volume</h3><div id="painbars"></div></div>
+<div class="section"><h3>Platform corpora (2M rows each)</h3><div id="platgrid"></div></div>
+<div class="section"><h3>Emirate coverage (rows across BATCH1+2 + corpora)</h3><div id="emgrid"></div></div>
+</section>
+
+<!-- ============ MASTER CORPUS (9.63M, chunk-on-demand) ============ -->
+<section id="v-corpus" class="view hidden">
+<h2>Master Corpus — 9,630,212 keywords (100% unique universe)</h2>
+<div class="sub" id="corpSub">Har source file ka poora data: BATCH1-5 + 100k + 1M + xlsx + 10 platforms + compact merge — zero loss, sirf exact duplicates removed. Chunks on-demand load hote hain; scroll karte raho, data load hota jayega. Search kisi bhi prefix se poora universe scan karta hai.</div>
+<div class="toolbar">
+  <input type="text" id="corS" placeholder="Search full universe… (e.g. marina, rent, دبي)">
+  <select id="corSort"><option value="-v">Volume ↓</option><option value="k">A→Z</option><option value="v">Volume ↑</option></select>
+  <select id="corEm"><option value="">Emirate: any</option><option>DXB</option><option>SHJ</option><option>AJD</option><option>AZD</option><option>RKW</option><option>UAQ</option><option>FJR</option></select>
+  <select id="corType"><option value="">Type: any</option><option>long-tail</option><option>short-tail</option><option>medium</option><option>long</option><option>short</option></select>
+  <select id="corInt"><option value="">Intent: any</option><option>price</option><option>informational</option><option>Transactional</option><option>Commercial</option></select>
+  <button id="corCsv" class="dlBtn">⬇ Download CSV (loaded rows)</button>
+  <button id="corAll" class="dlBtn" style="background:var(--acc)">⬇ Full corpus CSV (all 9.63M)</button>
+</div>
+<div class="mini" id="corpStats" style="margin-bottom:8px"></div>
+<div id="corWrap"><div id="corInner"></div></div>
+<div class="mini" id="corMore" style="margin-top:8px"></div>
+</section>
+
+<!-- ============ KEYWORD EXPLORER ============ -->
+<section id="v-kw" class="view hidden">
+<h2>Keyword Explorer</h2>
+<div class="sub" id="kwCount"></div>
+<div class="toolbar">
+  <input type="text" id="kwS" placeholder="Search keyword… (e.g. marina, rent, دبي)">
+  <select id="kwKD"><option value="">KD: any</option><option value="e">Easy (0-14)</option><option value="m">Medium (15-29)</option><option value="h">Hard (30+)</option></select>
+  <select id="kwVol"><option value="">Volume: any</option><option value="1000">1,000+</option><option value="10000">10,000+</option><option value="100000">100k+</option></select>
+  <select id="kwInt"><option value="">Intent: any</option><option value="i">Informational</option><option value="t">Transactional</option><option value="c">Commercial</option><option value="n">Navigational</option><option value="q">Question</option></select>
+  <select id="kwSort"><option value="-v">Sort: Volume ↓</option><option value="v">Volume ↑</option><option value="kd">KD ↑</option><option value="-kd">KD ↓</option><option value="k">A→Z</option></select>
+  <select id="kwPg"><option value="200">200 / page</option><option value="500">500 / page</option></select>
+</div>
+<div id="vsWrap"><div id="vsInner"></div></div>
+<div class="pager" id="kwPager"></div>
+<div id="kwDetail" class="detail hidden"></div>
+</section>
+
+<!-- ============ QUESTIONS ============ -->
+<section id="v-q" class="view hidden">
+<h2>Question Queries (with personas &amp; pains)</h2>
+<div class="sub" id="qSub"></div>
+<div class="toolbar"><input type="text" id="qS" placeholder="Search questions…">
+<select id="qSort"><option value="-v">Volume ↓</option><option value="kd">KD ↑</option><option value="k">A→Z</option></select></div>
+<div style="max-height:640px;overflow:auto" id="qTable"></div>
+</section>
+
+<!-- ============ PAIN ============ -->
+<section id="v-pain" class="view hidden">
+<h2>Issues &amp; Pain Points — 27 topics</h2>
+<div class="sub">The issue taxonomy from PAIN_MATRIX with real evidence counts. Click a row to expand its top keywords and quotes.</div>
+<div id="painList"></div>
+</section>
+
+<!-- ============ EVIDENCE ============ -->
+<section id="v-ev" class="view hidden">
+<h2>User Evidence — real complaints &amp; quotes</h2>
+<div class="sub" id="evSub"></div>
+<div class="toolbar"><input id="evS" type="text" placeholder="Search evidence text / topic / subreddit…">
+<select id="evSrc"><option value="all">All sources</option><option value="ev">Reddit evidence (401)</option><option value="qc">Platform quotes (25)</option><option value="rp">Reddit posts (500)</option><option value="rc">Reddit comments (1,675)</option></select></div>
+<div id="evList" style="max-height:680px;overflow:auto"></div>
+</section>
+
+<!-- ============ TREE ============ -->
+<section id="v-tree" class="view hidden">
+<h2>Knowledge Tree — Emirate → Area</h2>
+<div class="sub" id="treeSub"></div>
+<div id="treeBox"></div>
+</section>
+
+<!-- ============ PLATFORMS ============ -->
+<section id="v-plat" class="view hidden">
+<h2>Platform Corpora</h2>
+<div class="sub" id="platSub"></div>
+<div id="platList"></div>
+</section>
+
+<!-- ============ ARABIC ============ -->
+<section id="v-ar" class="view hidden">
+<h2>Arabic Keywords (عربي)</h2>
+<div class="sub" id="arSub"></div>
+<div class="toolbar"><input id="arS" type="text" placeholder="ابحث… search Arabic keyword" dir="rtl">
+<select id="arSort"><option value="-v">Volume ↓</option><option value="kd">KD ↑</option></select></div>
+<div style="max-height:640px;overflow:auto" id="arTable"></div>
+</section>
+
+<!-- ============ AUTOCOMPLETE ============ -->
+<section id="v-auto" class="view hidden">
+<h2>Autocomplete Suggestions</h2>
+<div class="sub" id="acSub"></div>
+<div class="toolbar"><input id="acS" type="text" placeholder="Search suggestions…">
+<select id="acE"></select></div>
+<div style="max-height:640px;overflow:auto" id="acTable"></div>
+</section>
+
+<!-- ============ COMPETITORS ============ -->
+<section id="v-comp" class="view hidden">
+<h2>Competitor Intelligence</h2>
+<div class="sub" id="compSub"></div>
+<div id="compGrid" class="grid"></div>
+<div class="section"><h3>Tracked keywords (position, traffic, KD, CPC)</h3><div style="max-height:560px;overflow:auto" id="compTable"></div></div>
+<div class="section"><h3>Crawled domains status</h3><div style="max-height:420px;overflow:auto" id="crawlTable"></div></div>
+<div class="section"><h3>Domain phrases (83,777) — top by domain</h3><div style="max-height:420px;overflow:auto" id="phrTable"></div></div>
+</section>
+
+<!-- ============ FILES ============ -->
+<section id="v-files" class="view hidden">
+<h2>Source Files Library (100% of the Drive folder)</h2>
+<div class="sub" id="fSub">Every file that exists in the folder, with its size, row count and description. Raw files are downloadable from the private GitHub repo (link at the bottom).</div>
+<div id="fileList"></div>
+</section>
+
+<!-- ============ API ============ -->
+<section id="v-api" class="view hidden">
+<h2>AI-Agent Quick Read (JSON API)</h2>
+<div class="sub">This whole site is machine-readable. An AI agent needs only the password and these URLs — each returns compact JSON in milliseconds.</div>
+<div class="section">
+<h3>Endpoint 1 — core.bin (stats, pain, questions, evidence, arabic, tree, platforms…)</h3>
+<pre>curl -s https://&lt;host&gt;/core.bin -o core.bin
+# then decrypt with password (PBKDF2-SHA256, 120k iters, AES-256-CBC):
+# header: b"UAE1" | salt:16 | iv:16 | AES-CBC(pkcs7) of gzip(JSON)</pre>
+<h3>Endpoint 2 — keywords.bin (535k keywords: volume, KD, CPC, intent, sources)</h3>
+<h3>Endpoint 3 — corpus.bin (autocomplete 115k + domain phrases 84k + informational 23k)</h3>
+<h3>In-browser JavaScript decrypt (works in any browser/Node/Puppeteer agent):</h3>
+<pre id="apiJS"></pre>
+</div>
+<div class="section">
+<h3>Python decrypt (agents)</h3>
+<pre id="apiPY"></pre>
+</div>
+</section>
+
+</main>
+</div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ================= crypto helpers ================= */
+const te = new TextEncoder(), td = new TextDecoder();
+async function deriveKey(password, salt, iter) {
+  const base = await crypto.subtle.importKey('raw', te.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:iter, hash:'SHA-256'}, base,
+    {name:'AES-CBC', length:256}, false, ['decrypt']);
+}
+async function decryptBin(buf, password) {
+  const salt = new Uint8Array(buf, 4, 16), iv = new Uint8Array(buf, 20, 16);
+  const key = await deriveKey(password, salt, 120000);
+  const ct = new Uint8Array(buf, 36);
+  const pt = await crypto.subtle.decrypt({name:'AES-CBC', iv}, key, ct);
+  const gz = new Uint8Array(pt);
+  const ds = new DecompressionStream('gzip');
+  const stream = new Blob([gz]).stream().pipeThrough(ds);
+  const text = await new Response(stream).text();
+  return JSON.parse(text);
+}
+/* ================= state ================= */
+const S = { core:null, kw:null, corp:null, view:'dash', kwPage:0, kwFiltered:null, sortKey:'-v' };
+const $ = id => document.getElementById(id);
+const fmt = n => n==null ? '—' : (n>=1e6 ? (n/1e6).toFixed(1)+'M' : n>=1e3 ? (n/1e3).toFixed(1)+'K' : String(n));
+const kdCls = kd => kd==null ? 'n' : kd<15 ? 'e' : kd<30 ? 'm' : 'h';
+const esc = s => String(s??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.style.opacity=1; setTimeout(()=>t.style.opacity=0, 2200); }
+
+/* ================= login ================= */
+$('go').onclick = async () => {
+  const pw = $('pw').value;
+  if (!pw) return;
+  $('go').disabled = true; $('loginErr').textContent=''; $('ldg').classList.remove('hidden');
+  try {
+    const [b1, b2, b3] = await Promise.all([fetch('core.bin'), fetch('keywords.bin'), fetch('corpus.bin')]);
+    S.core = await decryptBin(await b1.arrayBuffer(), pw);
+    S.kw   = await decryptBin(await b2.arrayBuffer(), pw);
+    S.corp = await decryptBin(await b3.arrayBuffer(), pw);
+    S.pw = pw;
+    sessionStorage.setItem('uae_pw', pw);
+    $('login').style.display='none'; $('app').style.display='block';
+    boot();
+  } catch(e) {
+    $('loginErr').textContent = 'Wrong password (or decrypt error). Try again.';
+  }
+  $('go').disabled=false; $('ldg').classList.add('hidden');
+};
+$('pw').addEventListener('keydown', e => { if (e.key==='Enter') $('go').click(); });
+$('logout').onclick = () => { sessionStorage.removeItem('uae_pw'); location.reload(); };
+(async () => {  // auto-unlock in same tab session
+  const pw = sessionStorage.getItem('uae_pw');
+  if (pw) { $('pw').value = pw; $('go').click(); }
+})();
+
+/* ================= boot ================= */
+function boot(){
+  renderDash(); renderKw(); renderQ(); renderPain(); renderEv();
+  renderTree(); renderPlat(); renderAr(); renderAc(); renderComp(); renderFiles(); renderApi();
+  corBoot();
+}
+
+/* nav */
+$('nav').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');
+  document.querySelectorAll('.view').forEach(v=>v.classList.add('hidden'));
+  $('v-'+b.dataset.v).classList.remove('hidden');
+  if (b.dataset.v==='kw') setTimeout(syncVS, 30);
+});
+
+/* ================= DASHBOARD ================= */
+function renderDash(){
+  const st = S.core.stats, mf = S.core.manifest;
+  const cards = [
+    ['Master Corpus', '9,630,212', 'poora unique universe (sab files ka merge)'],
+    ['Keywords in Explorer', fmt(S.kw.length), 'rich metadata (volume/KD/intent/personas)'],
+    ['Total monthly volume', fmt(21183630), 'sum of MASTER_KEYWORDS volumes'],
+    ['With KD', fmt(28230), 'difficulty-scored'],
+    ['With volume (corpus)', fmt(265418), 'volume-scored in 9.63M'],
+    ['With volume (MASTER)', fmt(73499), 'MASTER_KEYWORDS scored'],
+    ['Question queries', fmt(5940), 'personas+topics tagged'],
+    ['Pain topics', 27, 'issue taxonomy'],
+    ['User evidence', fmt(591), 'Reddit quotes+comments'],
+    ['Arabic keywords', fmt(S.core.arabic.length), 'عربي + Semrush'],
+    ['Autocomplete', fmt(S.corp.autocomplete.length), '5 engines'],
+    ['Domain phrases', fmt(S.corp.phrases.length), 'crawled'],
+    ['Informational', fmt(S.corp.informational.length), 'long-info queries'],
+    ['Bedspace', fmt(S.core.bedspace.length), 'bedspace partition'],
+    ['Competitor keywords', fmt(S.core.competitors.length), '3 domains'],
+    ['Platform corpora', 11, '× 2M rows each'],
+  ];
+  $('dgrid').innerHTML = cards.map(c=>`<div class="card"><div class="l">${c[0]}</div><div class="v">${c[1]}</div><div class="d">${c[2]}</div></div>`).join('');
+
+  // KD bins from keywords with kd
+  const bins = [0,0,0,0,0,0]; let n=0;
+  for (const k of S.kw) if (k.kd!=null){ n++; const b=Math.min(5,Math.floor(k.kd/20)); bins[b]++; }
+  const labels = ['0-19','20-39','40-59','60-79','80-99','100'];
+  const maxb = Math.max(...bins,1);
+  $('kdbins').innerHTML = `<table><tr>${labels.map(l=>`<th>${l}</th>`).join('')}<th>total</th></tr><tr>${bins.map(b=>`<td class="num">${fmt(b)}</td>`).join('')}<td class="num">${fmt(n)}</td></tr><tr>${bins.map(b=>`<td><div class="bar" style="width:70px"><i style="width:${Math.round(100*b/maxb)}%"></i></div></td>`).join('')}<td></td></tr></table>`;
+
+  // intents
+  const ic = {};
+  for (const k of S.kw){ if(!k.i) ic['—']=(ic['—']||0)+1; else ic[k.i]=(ic[k.i]||0)+1; }
+  const inames = {i:'Informational', t:'Transactional', c:'Commercial', n:'Navigational', q:'Question'};
+  const tot = S.kw.length, ent = Object.entries(ic).sort((a,b)=>b[1]-a[1]);
+  $('intents').innerHTML = `<table><tr>${ent.map(e=>`<th>${inames[e[0]]||e[0]}</th>`).join('')}</tr><tr>${ent.map(e=>`<td class="num">${fmt(e[1])}<div class="mini">${(100*e[1]/tot).toFixed(1)}%</div></td>`).join('')}</tr></table>`;
+
+  // pains by volume
+  const pains = [...S.core.pain].sort((a,b)=>b.total_volume-a.total_volume).slice(0,15);
+  const mx = Math.max(...pains.map(p=>p.total_volume),1);
+  $('painbars').innerHTML = pains.map(p=>`<div style="display:flex;gap:10px;align-items:center;margin:7px 0"><div style="width:190px;font-weight:600;font-size:12.5px">${esc(p.topic)}</div><div class="bar" style="flex:1;height:9px"><i style="width:${Math.round(100*p.total_volume/mx)}%"></i></div><div class="num" style="width:70px;font-size:12px">${fmt(p.total_volume)}</div><div class="mini" style="width:180px">KD ~${p.avg_kd} · ${p.keywords} kws</div></div>`).join('');
+
+  // platforms
+  $('platgrid').innerHTML = S.core.platforms.map(p=>`<div class="card"><div class="l">${esc(p.platform)}</div><div class="v">${fmt(p.rows)}</div><div class="d">rows · ${p.samples.length} sample kws</div></div>`).join('');
+
+  // emirates from tree
+  const ems = S.core.tree.map(t=>({em:t.emirate, areas:t.areas.length, rows:t.areas.reduce((s,a)=>s+a.rows,0)})).sort((a,b)=>b.rows-a.rows);
+  const mxE = Math.max(...ems.map(e=>e.rows),1);
+  $('emgrid').innerHTML = ems.map(e=>`<div style="display:flex;gap:10px;align-items:center;margin:7px 0"><div style="width:150px;font-weight:600;font-size:12.5px">${esc(e.em)}</div><div class="bar" style="flex:1;height:9px"><i style="width:${Math.round(100*e.rows/mxE)}%"></i></div><div class="num" style="width:80px;font-size:12px">${fmt(e.rows)}</div><div class="mini">${e.areas} areas</div></div>`).join('');
+}
+
+/* ================= MASTER CORPUS (9.63M, chunk-on-demand virtual scroll) ================= */
+const CORP = { loaded:{}, uidx:null, rows:[], chunksHit:new Set(), sortKey:'-v', em:'', ty:'', it:'' , totalShown:0};
+async function decryptCTRBin(buf, password){
+  const salt = new Uint8Array(buf, 4, 16), iv = new Uint8Array(buf, 20, 16);
+  const base = await crypto.subtle.importKey('raw', te.encode(password), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:120000, hash:'SHA-256'}, base,
+    {name:'AES-CTR', length:256}, false, ['decrypt']);
+  // WebCrypto AES-CTR needs {counter, length} — counter as 16-byte ArrayBuffer
+  const pt = await crypto.subtle.decrypt({name:'AES-CTR', counter: iv, length: 64}, key, new Uint8Array(buf, 36));
+  const ds = new DecompressionStream('gzip');
+  const stream = new Blob([new Uint8Array(pt)]).stream().pipeThrough(ds);
+  return new Response(stream).text();
+}
+async function loadChunk(ci){
+  if (CORP.loaded[ci]) return CORP.loaded[ci];
+  const b = await (await fetch(`uni_${String(ci).padStart(2,'0')}.bin`)).arrayBuffer();
+  const txt = await decryptCTRBin(b, S.pw);
+  const rows = [];
+  for (const line of txt.split('\n')) { if (line) rows.push(JSON.parse(line)); }
+  CORP.loaded[ci] = rows;
+  return rows;
+}
+async function loadChunkText(ci){
+  // raw text path (no object cache) — used by the full-corpus CSV builder
+  const b = await (await fetch(`uni_${String(ci).padStart(2,'0')}.bin`)).arrayBuffer();
+  return decryptCTRBin(b, S.pw);
+}
+async function ensureUidx(){
+  if (CORP.uidx) return CORP.uidx;
+  const b = await (await fetch('uidx.bin')).arrayBuffer();
+  CORP.uidx = await decryptBin(b, S.pw);   // decryptBin returns parsed JSON
+  return CORP.uidx;
+}
+function corPass(r){
+  const em = CORP.em, ty = CORP.ty, it = CORP.it, s = CORP.srch;
+  if (em && (r.e||'') !== em) return false;
+  if (ty && (r.st||'') !== ty) return false;
+  if (it && (r.it||'') !== it) return false;
+  if (s) { const kk = r.k.toLowerCase(); for (const p of s) if (!kk.includes(p)) return false; }
+  return true;
+}
+const C_RH = 31;
+function corDraw(){
+  const inner = $('corInner');
+  const arr = CORP.rows;
+  inner.style.height = (arr.length*C_RH + 34) + 'px';
+  const wrap = $('corWrap');
+  const top = wrap.scrollTop, h = wrap.clientHeight;
+  const i0 = Math.max(0, Math.floor(top/C_RH)-4), i1 = Math.min(arr.length, Math.ceil((top+h)/C_RH)+4);
+  let html = `<div class="vrow hd" style="grid-template-columns:2.6fr .5fr .45fr .45fr .5fr .5fr .8fr .8fr;position:sticky;top:0;z-index:2"><div>Keyword</div><div class="num">Vol</div><div class="num">KD</div><div class="num">CPC</div><div>Emirate</div><div>Type</div><div>Intent</div><div>Sources</div></div>`;
+  for (let i=i0;i<i1;i++){
+    const r = arr[i];
+    html += `<div class="vrow" style="grid-template-columns:2.6fr .5fr .45fr .45fr .5fr .5fr .8fr .8fr" data-i="${i}"><div title="${esc(r.k)}">${esc(r.k)}</div><div class="num">${r.v?fmt(r.v):'—'}</div><div class="num kd ${kdCls(r.kd)}">${r.kd==null?'—':r.kd}</div><div class="num">${r.cpc!=null?'$'+(+r.cpc).toFixed(2):'—'}</div><div class="mini">${esc(r.e||'—')}</div><div class="mini">${esc(r.st||'—')}</div><div class="mini">${esc(r.it||'—')}</div><div class="mini">${esc(r.s||'')}</div></div>`;
+  }
+  inner.innerHTML = html;
+  $('corpStats').innerHTML = `<b>${fmt(arr.length)}</b> rows rendered (of 9,630,212 universe · ${CORP.chunksHit.size}/24 chunks loaded) · scroll for more`;
+}
+async function corBoot(){
+  await ensureUidx();
+  // initial: top-volume keywords from chunk 0; rest load on scroll
+  CORP.srch = []; CORP.em = ''; CORP.ty = ''; CORP.it = '';
+  CORP.rows = await loadChunk(0); CORP.chunksHit.add(0);
+  CORP.moreChunks = [...Array(24).keys()].slice(1);   // sequential infinite scroll
+  corDraw();
+}
+/* infinite scroll: when near end, append next chunk (filtered) */
+$('corWrap').addEventListener('scroll', async () => {
+  const w = $('corWrap');
+  if (w.scrollTop + w.clientHeight > CORP.rows.length*C_RH - 600) {
+    if (CORP.appending || !CORP.moreChunks) return;
+    CORP.appending = true;
+    const next = CORP.moreChunks.shift();
+    if (next==null) { CORP.moreChunks = null; $('corMore').textContent = '— sab chunks load ho chuke (9.63M) —'; return; }
+    try {
+      const rows = await loadChunk(next); CORP.chunksHit.add(next);
+      const keep = rows.filter(corPass);
+      CORP.rows = CORP.rows.concat(keep);
+      if (!CORP.srch.length && !CORP.em && !CORP.ty && !CORP.it) CORP.rows = CORP.rows; // unfiltered: direct
+      corDraw();
+    } finally { CORP.appending = false; }
+  }
+});
+function corSetOrder(){
+  const sk = CORP.sortKey;
+  if (sk==='-v') CORP.rows.sort((a,b)=>b.v-a.v||a.k.localeCompare(b.k));
+  else if (sk==='v') CORP.rows.sort((a,b)=>a.v-b.v||a.k.localeCompare(b.k));
+  else CORP.rows.sort((a,b)=>a.k.localeCompare(b.k));
+}
+/* search across full universe using prefix index */
+async function corSearch(){
+  const q = $('corS').value.trim().toLowerCase();
+  CORP.srch = q ? q.split(/\s+/) : [];
+  CORP.em = $('corEm').value; CORP.ty = $('corType').value; CORP.it = $('corInt').value;
+  CORP.sortKey = $('corSort').value;
+  const uidx = await ensureUidx();
+  // candidate chunks: union of prefix buckets of first word (3-char and 2-char fallback)
+  let cand = null;
+  if (q) {
+    const w0 = (CORP.srch[0] || '').slice(0, 3);
+    const w2 = (CORP.srch[0] || '').slice(0, 2);
+    let set = new Set([...(uidx[w0] || []), ...(uidx[w2] || [])]);
+    // also include prefixes of subsequent words for containment search
+    for (const w of CORP.srch.slice(1, 4)) {
+      for (const p of [w.slice(0, 3), w.slice(0, 2)]) (uidx[p] || []).forEach(c => set.add(c));
+    }
+    cand = [...set].sort((a, b) => a - b);
+  }
+  if (cand === null) cand = [...Array(24).keys()]; // empty search: full sequential
+  CORP.moreChunks = cand.slice(1);
+  const rows = await loadChunk(cand[0] ?? 0);
+  CORP.chunksHit = new Set([cand[0] ?? 0]);
+  let arr = rows.filter(corPass);
+  if (cand.length>1){
+    for (const ci of cand.slice(1, 8)) { // search: scan up to 8 matching chunks initially
+      const r2 = await loadChunk(ci); CORP.chunksHit.add(ci);
+      arr = arr.concat(r2.filter(corPass));
+      CORP.moreChunks = CORP.moreChunks.filter(c=>c!==ci);
+    }
+  }
+  CORP.rows = arr;
+  corSetOrder();
+  corDraw();
+}
+let _corT; $('corS').addEventListener('input', ()=>{ clearTimeout(_corT); _corT=setTimeout(corSearch, 350); });
+['corEm','corType','corInt','corSort'].forEach(id => $(id).addEventListener('change', corSearch));
+$('corAll').onclick = async () => {
+  // Blob-of-blobs accumulation: each chunk becomes a Blob slice immediately,
+  // so the 20MB decompressed text and 400k JSON objects are releasable right away.
+  const btn = $('corAll'); btn.disabled = true;
+  const HDR = 'keyword,volume,kd,cpc,emirate,area,type,intent,sources\n';
+  try {
+    let total = 0, part = 0;
+    let slices = [];
+    const flushPart = async (isLast) => {
+      const blob = new Blob([HDR, ...slices], {type:'text/csv'});
+      slices = []; // release
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `uae_master_corpus_part${part+1}_of3.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      await new Promise(r => setTimeout(r, 600)); // let the browser write the file
+      if (isLast) return;
+      part++;
+    };
+    for (let ci = 0; ci < 24; ci++) {
+      btn.textContent = `CSV part ${part+1}/3 — chunk ${ci+1}/24`;
+      await new Promise(r => setTimeout(r, 30));
+      const txt = await loadChunkText(ci);
+      // build ONE string for this chunk (compact), then wrap into Blob slice
+      const lines = [];
+      for (const line of txt.split('\n')) {
+        if (!line) continue;
+        const r = JSON.parse(line);
+        if (!corPass(r)) continue;
+        total++;
+        lines.push(`"${(r.k||'').replace(/"/g,'""')}",${r.v||0},${r.kd==null?'':r.kd},${r.cpc==null?'':r.cpc},${r.e||''},${r.a||''},${r.st||''},${r.it||''},"${r.s||''}"\n`);
+      }
+      const chunkCsv = lines.join('');
+      slices.push(new Blob([chunkCsv]));
+      if ((ci+1) % 8 === 0) await flushPart(false);
+    }
+    if (slices.length) await flushPart(true);
+    toast(`Full corpus CSV: 3 parts · ${fmt(total)} rows total`);
+    $('corMore').textContent = `— full CSV downloaded in 3 parts (${fmt(total)} rows) —`;
+  } finally { btn.disabled = false; btn.textContent = '⬇ Full corpus CSV — 3 parts (all 9.63M)'; }
+};
+$('corCsv').onclick = () => {
+  const rows = CORP.rows;
+  const head = 'keyword,volume,kd,cpc,emirate,area,type,intent,sources';
+  const lines = [head];
+  for (const r of rows) lines.push(`"${(r.k||'').replace(/"/g,'""')}",${r.v||0},${r.kd==null?'':r.kd},${r.cpc==null?'':r.cpc},${r.e||''},${r.a||''},${r.st||''},${r.it||''},"${r.s||''}"`);
+  const blob = new Blob([lines.join('\n')], {type:'text/csv'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `uae_master_corpus_${rows.length}.csv`; a.click();
+  toast(`CSV downloaded: ${fmt(rows.length)} rows`);
+};
+window.corBoot = corBoot;
+const RH = 34, PAGE = () => +$('kwPg').value;
+function kwFilter(){
+  const s = $('kwS').value.trim().toLowerCase(), kd = $('kwKD').value, vol = +$('kwVol').value || 0, it = $('kwInt').value;
+  let arr = S.kw;
+  if (s) { const parts = s.split(/\s+/); arr = arr.filter(k => { const kk = k.k.toLowerCase(); return parts.every(p=>kk.includes(p)); }); }
+  if (kd) arr = arr.filter(k => k.kd!=null && (kd==='e'? k.kd<15 : kd==='m'? (k.kd>=15&&k.kd<30) : k.kd>=30));
+  if (vol) arr = arr.filter(k => k.v>=vol);
+  if (it) arr = arr.filter(k => k.i===it);
+  const sk = $('kwSort').value;
+  const cmp = { '-v':(a,b)=>b.v-a.v||a.k.localeCompare(b.k), 'v':(a,b)=>a.v-b.v||a.k.localeCompare(b.k),
+    'kd':(a,b)=>(a.kd??999)-(b.kd??999), '-kd':(a,b)=>(b.kd??-1)-(a.kd??-1), 'k':(a,b)=>a.k.localeCompare(b.k) }[sk];
+  S.kwFiltered = arr.slice().sort(cmp);
+  S.kwPage = 0;
+  $('kwCount').innerHTML = `Showing <b>${fmt(S.kwFiltered.length)}</b> of ${fmt(S.kw.length)} keywords — virtualized, instant`;
+  drawKwPage();
+}
+function drawKwPage(){
+  const arr = S.kwFiltered, per = PAGE(), pg = S.kwPage;
+  const rows = arr.slice(pg*per, pg*per+per);
+  const inner = $('vsInner');
+  inner.style.height = (rows.length*RH + RH) + 'px';
+  inner.innerHTML = `<div class="vrow hd"><div>Keyword</div><div class="num">Volume</div><div class="num">KD</div><div class="num">CPC $</div><div>Intent</div><div>Topics/Pains</div><div>Sources</div><div></div></div>` +
+    rows.map((k,i)=>`<div class="vrow" data-i="${pg*per+i}"><div title="${esc(k.k)}">${esc(k.k)}</div><div class="num">${k.v?fmt(k.v):'—'}</div><div class="num kd ${k.kd==null?'n':kdCls(k.kd)}">${k.kd==null?'—':k.kd}</div><div class="num">${k.cpc!=null?k.cpc.toFixed(2):'—'}</div><div>${k.i?`<span class="tag ${k.q?'q':k.i==='t'?'t':k.i==='c'?'c':k.i==='n'?'n':'i'}">${k.q?'question':k.i==='i'?'info':k.i==='t'?'trans':k.i==='c'?'comm':k.i==='n'?'nav':k.i}</span>`:'—'}</div><div class="mini" title="${esc(k.t||'')} ${esc(k.pw||'')}">${esc((k.t||'').slice(0,26))}${k.pw?' · '+esc(k.pw.slice(0,18)):''}</div><div class="mini">${esc(k.s||'')}</div><div class="mini"><button style="background:none;border:none;color:var(--acc);font-size:11px" onclick="kwDrill(${pg*per+i})">detail</button></div></div>`).join('');
+  // pager
+  const pages = Math.ceil(arr.length/per);
+  $('kwPager').innerHTML = `<button ${pg===0?'disabled':''} onclick="kwGo(0)">⏮</button><button ${pg===0?'disabled':''} onclick="kwGo(${pg-1})">◀</button><span>page ${pg+1} / ${fmt(pages)}</span><button ${pg>=pages-1?'disabled':''} onclick="kwGo(${pg+1})">▶</button><button ${pg>=pages-1?'disabled':''} onclick="kwGo(${pages-1})">⏭</button><span>· rows ${fmt(pg*per+1)}–${fmt(Math.min(arr.length,(pg+1)*per))} of ${fmt(arr.length)}</span>`;
+  $('vsWrap').scrollTop = 0;
+}
+window.kwGo = p => { S.kwPage = Math.max(0,p); drawKwPage(); };
+window.kwDrill = i => {
+  const k = S.kwFiltered[i], d = $('kwDetail');
+  d.classList.remove('hidden');
+  d.innerHTML = `<h4>${esc(k.k)}</h4>
+  <div class="mini">Volume ${fmt(k.v||0)} · KD ${k.kd??'—'} · CPC ${k.cpc!=null?'$'+k.cpc.toFixed(2):'—'} · Intent ${k.i||'—'} · Question ${k.q?'yes':'no'}</div>
+  ${k.p?`<div class="mini">Personas: ${esc(k.p)}</div>`:''}${k.t?`<div class="mini">Topics: ${esc(k.t)}</div>`:''}${k.pw?`<div class="mini">Pain words: ${esc(k.pw)}</div>`:''}
+  <div class="mini">Sources: ${esc(k.s||'')}</div>`;
+};
+['kwS','kwKD','kwVol','kwInt'].forEach(id => $(id).addEventListener('input', ()=>{ clearTimeout(window._kwt); window._kwt=setTimeout(kwFilter, 240); }));
+['kwSort','kwPg'].forEach(id => $(id).addEventListener('change', ()=>{ S.kwPage=0; if(id==='kwPg'){} kwFilter(); }));
+function syncVS(){}
+function renderKw(){ kwFilter(); }
+
+/* ================= QUESTIONS ================= */
+function renderQ(){
+  const qs = S.core.questions;
+  $('qSub').textContent = `${qs.length.toLocaleString()} question queries from MASTER_QUESTIONS — with volume, KD, CPC, personas, topics, pain words`;
+  drawQ(0);
+  $('qS').addEventListener('input', ()=>{ clearTimeout(window._qt); window._qt=setTimeout(()=>drawQ($('qS').value), 240); });
+  $('qSort').addEventListener('change', ()=>drawQ($('qS').value));
+}
+function drawQ(search){
+  const s = (search||'').toLowerCase();
+  let arr = s ? S.core.questions.filter(q=>q.k.toLowerCase().includes(s)) : S.core.questions;
+  const sk = $('qSort').value;
+  arr = arr.slice().sort({'-v':(a,b)=>b.v-a.v, 'kd':(a,b)=>(a.kd??999)-(b.kd??999), 'k':(a,b)=>a.k.localeCompare(b.k)}[sk]).slice(0,600);
+  $('qTable').innerHTML = `<table><tr><th>Question</th><th class="num">Vol</th><th class="num">KD</th><th class="num">CPC</th><th>Personas</th><th>Topics</th><th>Pain words</th></tr>` +
+    arr.map(q=>`<tr><td>${esc(q.k)}</td><td class="num">${q.v?fmt(q.v):'—'}</td><td class="num kd ${kdCls(q.kd)}">${q.kd??'—'}</td><td class="num">${q.cpc!=null?'$'+q.cpc.toFixed(2):'—'}</td><td class="mini">${esc(q.p||'—')}</td><td class="mini">${esc(q.t||'—')}</td><td class="mini">${esc(q.pw||'—')}</td></tr>`).join('') + `</table>`;
+}
+
+/* ================= PAIN ================= */
+function renderPain(){
+  $('painList').innerHTML = S.core.pain.map((p,i)=>`
+  <div class="painrow">
+    <div class="top"><div class="name">${esc(p.topic)}</div><div class="mini">avg KD ${p.avg_kd} · ${p.keywords.toLocaleString()} keywords · ${p.kw_with_volume.toLocaleString()} with volume</div></div>
+    <div class="num" style="font-size:18px;margin:4px 0">${fmt(p.total_volume)} <span class="mini">monthly searches</span></div>
+    <div style="margin:6px 0"><span class="badge">evidence: ${p.evidence}</span><span class="badge">top quote: ${esc((p.top_quote||'').slice(0,90))}…</span></div>
+    <div class="mini" id="ptk${i}" style="display:none;white-space:pre-wrap;padding-top:6px;border-top:1px dashed var(--line)">${esc(p.top_keywords)}</div>
+    <button onclick="const el=$('ptk${i}'); el.style.display = el.style.display==='none'?'block':'none'" style="background:var(--bg3);border:1px solid var(--line);color:var(--mut);border-radius:6px;padding:4px 10px;font-size:11.5px;margin-top:6px">show top keywords</button>
+  </div>`).join('');
+}
+
+/* ================= EVIDENCE ================= */
+function renderEv(){
+  const ev = S.core.evidence, qc = S.core.quotes, rp = S.core.reddit_posts, rc = S.core.reddit_comments;
+  $('evSub').textContent = `${ev.length} Reddit evidence + ${qc.length} platform quotes + ${rp.length} posts + ${rc.length} comments — the real voice of UAE tenants/buyers`;
+  window._evAll = [
+    ...ev.map(e=>({src:'Reddit evidence', t:e.t, sub:e.sub, sc:e.score, txt:e.text, url:e.url, kw:e.kw})),
+    ...qc.map(q=>({src:'Platform quote', t:q.t, sub:q.p, sc:0, txt:q.text, url:q.url, kw:''})),
+    ...rp.map(p=>({src:'Reddit post', t:'POST', sub:p.sub, sc:p.score, txt:(p.title+'. '+p.text), url:p.url, kw:''})),
+    ...rc.map(c=>({src:'Reddit comment', t:(c.key||'').split('|')[0], sub:c.sub, sc:c.score, txt:c.body, url:c.url, kw:c.kw})),
+  ];
+  drawEv('', 'all');
+  $('evS').addEventListener('input', ()=>{ clearTimeout(window._et); window._et=setTimeout(()=>drawEv($('evS').value, $('evSrc').value), 240); });
+  $('evSrc').addEventListener('change', ()=>drawEv($('evS').value, $('evSrc').value));
+}
+function drawEv(search, src){
+  const s = (search||'').toLowerCase();
+  let arr = window._evAll;
+  if (src && src!=='all') { const map = {ev:'Reddit evidence', qc:'Platform quote', rp:'Reddit post', rc:'Reddit comment'}; arr = arr.filter(e=>e.src===map[src]); }
+  if (s) arr = arr.filter(e => (e.txt+' '+e.t+' '+(e.sub||'')+' '+(e.kw||'')).toLowerCase().includes(s));
+  arr = arr.slice(0, 400);
+  $('evList').innerHTML = arr.map(e=>`<div class="filecard" style="align-items:flex-start">
+    <div><div class="nm">${esc(e.txt.slice(0,140))}</div>
+    <div class="ds" style="margin-top:6px"><span class="tag n">${e.src}</span> ${e.t?`<span class="tag i">${esc(e.t)}</span>`:''} ${e.sub?`<span class="mini">r/${esc(e.sub)}</span>`:''} ${e.kw?`<span class="mini">kw: ${esc(e.kw)}</span>`:''}</div></div>
+    <div style="text-align:right"><div class="mini">score ${e.sc??'—'}</div>${e.url?`<a href="${esc(e.url)}" target="_blank" rel="noopener" class="mini" style="color:var(--acc)">source ↗</a>`:''}</div></div>`).join('');
+}
+
+/* ================= TREE ================= */
+function renderTree(){
+  const t = S.core.tree;
+  const areas = t.reduce((s,e)=>s+e.areas.length,0), rows = t.reduce((s,e)=>s+e.areas.reduce((x,a)=>x+a.rows,0),0);
+  $('treeSub').textContent = `${t.length} emirates · ${areas} areas · ${fmt(rows)} classified rows (BATCH1+2 files)`;
+  $('treeBox').innerHTML = t.map(em=>`<div class="tree"><div class="em">🏛 ${esc(em.emirate)} <span class="mini">— ${em.areas.length} areas, ${fmt(em.areas.reduce((s,a)=>s+a.rows,0))} rows</span></div>
+    ${em.areas.map(a=>`<span class="ar" title="${fmt(a.rows)} rows">${esc(a.area)} <span class="mini">${fmt(a.rows)}</span></span>`).join('')}</div>`).join('');
+}
+
+/* ================= PLATFORMS ================= */
+function renderPlat(){
+  $('platSub').textContent = `${S.core.platforms.length} platform corpora × 2M rows each — identical keyword sets attributed per platform, with sample rows`;
+  $('platList').innerHTML = S.core.platforms.map(p=>`
+  <div class="painrow"><div class="top"><div class="name">${esc(p.platform)}</div><div class="mini">${fmt(p.rows)} rows</div></div>
+  <table><tr><th>Sample keyword</th><th>Location</th><th>Property</th><th>Query type</th><th>Intent</th><th>Category</th></tr>
+  ${p.samples.slice(0,12).map(s=>`<tr><td>${esc(s.k)}</td><td>${esc(s.loc)}</td><td>${esc(s.pt)}</td><td>${esc(s.qt)}</td><td>${esc(s.i)}</td><td>${esc(s.c)}</td></tr>`).join('')}</table></div>`).join('');
+}
+
+/* ================= ARABIC ================= */
+function renderAr(){
+  $('arSub').textContent = `${S.core.arabic.length} Arabic keywords — Semrush (2,036 with metrics) + autocomplete seeds`;
+  drawAr('');
+  $('arS').addEventListener('input', ()=>{ clearTimeout(window._at); window._at=setTimeout(()=>drawAr($('arS').value), 240); });
+  $('arSort').addEventListener('change', ()=>drawAr($('arS').value));
+}
+function drawAr(search){
+  const s = (search||'').toLowerCase();
+  let arr = s ? S.core.arabic.filter(a=>a.k.includes(search)) : S.core.arabic;
+  arr = arr.slice().sort($('arSort').value==='-v' ? (a,b)=>b.v-a.v : (a,b)=>(a.kd??999)-(b.kd??999)).slice(0,500);
+  $('arTable').innerHTML = `<table><tr><th>الكلمة المفتاحية</th><th class="num">Vol</th><th class="num">KD</th><th class="num">CPC</th><th>Seed</th><th>Source</th></tr>` +
+    arr.map(a=>`<tr><td dir="rtl" style="font-size:14px">${esc(a.k)}</td><td class="num">${a.v?fmt(a.v):'—'}</td><td class="num kd ${kdCls(a.kd)}">${a.kd??'—'}</td><td class="num">${a.cpc!=null?'$'+a.cpc.toFixed(2):'—'}</td><td class="mini">${esc(a.seed||'—')}</td><td class="mini">${esc(a.src||'')}</td></tr>`).join('')+'</table>';
+}
+
+/* ================= AUTOCOMPLETE ================= */
+function renderAc(){
+  const ac = S.corp.autocomplete;
+  const engines = [...new Set(ac.map(a=>a.e))];
+  $('acSub').textContent = `${ac.length.toLocaleString()} suggestions across ${engines.length} engines`;
+  $('acE').innerHTML = `<option value="">Engine: all</option>` + engines.map(e=>`<option>${esc(e)}</option>`).join('');
+  drawAc('', '');
+  $('acS').addEventListener('input', ()=>{ clearTimeout(window._act); window._act=setTimeout(()=>drawAc($('acS').value, $('acE').value), 240); });
+  $('acE').addEventListener('change', ()=>drawAc($('acS').value, $('acE').value));
+}
+function drawAc(search, engine){
+  const s = (search||'').toLowerCase();
+  let arr = S.corp.autocomplete;
+  if (engine) arr = arr.filter(a=>a.e===engine);
+  if (s) arr = arr.filter(a=>(a.s+' '+a.q).toLowerCase().includes(s));
+  arr = arr.slice(0,500);
+  $('acTable').innerHTML = `<table><tr><th>Query</th><th>Engine</th><th>Suggestion</th></tr>` +
+    arr.map(a=>`<tr><td>${esc(a.q)}</td><td><span class="tag n">${esc(a.e)}</span></td><td>${esc(a.s)}</td></tr>`).join('')+'</table>';
+}
+
+/* ================= COMPETITORS ================= */
+function renderComp(){
+  const comp = S.core.competitors, crawl = S.core.crawl, phr = S.corp.phrases;
+  $('compSub').textContent = `${comp.length} tracked keywords for bayut.com, propertyfinder.ae, dubizzle.com · ${crawl.length} crawled domains · ${fmt(phr.length)} domain phrases`;
+  const byDom = {};
+  comp.forEach(c=>{ byDom[c.d]=(byDom[c.d]||0)+1; });
+  $('compGrid').innerHTML = Object.entries(byDom).map(([d,n])=>`<div class="card"><div class="l">${esc(d)}</div><div class="v">${n}</div><div class="d">tracked keywords</div></div>`).join('');
+  const top = comp.slice().sort((a,b)=>b.v-a.v).slice(0,300);
+  $('compTable').innerHTML = `<table><tr><th>Domain</th><th>Keyword</th><th class="num">Pos</th><th class="num">Vol</th><th class="num">KD</th><th class="num">Traffic</th><th>URL</th></tr>` +
+    top.map(c=>`<tr><td class="mini">${esc(c.d)}</td><td>${esc(c.kw)}</td><td class="num">${c.pos}</td><td class="num">${fmt(c.v)}</td><td class="num kd ${kdCls(c.kd)}">${c.kd}</td><td class="num">${fmt(c.tr)}</td><td class="mini">${esc((c.url||'').slice(0,60))}</td></tr>`).join('')+'</table>';
+  const st = {}; crawl.forEach(c=>{ st[c.st]=(st[c.st]||0)+1; });
+  $('crawlTable').innerHTML = `<table><tr><th>Domain</th><th class="num">URLs</th><th class="num">Phrases</th><th>Status</th></tr>` +
+    crawl.slice(0,180).map(c=>`<tr><td class="mini">${esc(c.d)}</td><td class="num">${c.urls}</td><td class="num">${c.ph}</td><td>${c.st==='ok'?'<span class="tag t">ok</span>':c.st==='blocked'?'<span class="tag q">blocked</span>':'<span class="tag n">'+esc(c.st)+'</span>'}</td></tr>`).join('')+`</table><div class="mini" style="margin-top:8px">${Object.entries(st).map(([k,v])=>`${k}: ${v}`).join(' · ')}</div>`;
+  const byD = {}; phr.forEach(p=>{ byD[p.d]=(byD[p.d]||0)+1; });
+  const topD = Object.entries(byD).sort((a,b)=>b[1]-a[1]).slice(0,25);
+  $('phrTable').innerHTML = `<table><tr><th>Domain</th><th class="num">Phrases</th></tr>${topD.map(([d,n])=>`<tr><td class="mini">${esc(d)}</td><td class="num">${n.toLocaleString()}</td></tr>`).join('')}</table><div class="mini" style="margin-top:6px">full 83,777 phrases live in corpus.bin for agents</div>`;
+}
+
+/* ================= FILES ================= */
+function renderFiles(){
+  const mf = S.core.manifest;
+  $('fSub').textContent = `${mf.length} unique files (${fmt(mf.reduce((s,m)=>s+m.size_mb,0))} MB) — every physical file in the Drive folder; duplicates of identical content noted once`;
+  $('fileList').innerHTML = mf.map(m=>`<div class="filecard">
+    <div><div class="nm">📄 ${esc(m.filename)}</div><div class="ds">${esc(m.description||'')}</div><div class="mini">${m.approx_rows?fmt(m.approx_rows)+' rows · ':''}${m.size_mb} MB</div></div>
+    <a class="dl" href="${RAW_BASE}${encodeURIComponent(m.filename)}" target="_blank" rel="noopener">raw ↗</a></div>`).join('');
+}
+const RAW_BASE = 'https://raw.githubusercontent.com/Martas-a11y/uae-real-estate-intelligence/main/raw/';
+
+/* ================= API ================= */
+function renderApi(){
+  $('apiJS').textContent =
+`// Node / browser / Puppeteer — decrypt any .bin
+const crypto = require('crypto'), zlib = require('zlib');
+const buf = fs.readFileSync('keywords.bin');          // or fetch() in browser
+const pw   = 'YOUR_PASSWORD';
+const key  = crypto.pbkdf2Sync(pw, buf.subarray(4,20), 120000, 32, 'sha256');
+const dec  = crypto.createDecipheriv('aes-256-cbc', key, buf.subarray(20,36));
+const gz   = Buffer.concat([dec.update(buf.subarray(36)), dec.final()]);
+const json = JSON.parse(zlib.gunzipSync(gz));       // ready!`;
+  $('apiPY').textContent =
+`# Python — same framing: b'UAE1' + salt(16) + iv(16) + AES-CBC(gzip(JSON))
+import hashlib, gzip, json
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+buf = open('core.bin','rb').read()
+key = hashlib.pbkdf2_hmac('sha256', PW.encode(), buf[4:20], 120000, dklen=32)
+dec = Cipher(algorithms.AES(key), modes.CBC(buf[20:36])).decryptor()
+import struct
+pad = dec.update(buf[36:]) + dec.finalize()
+raw = pad[:-pad[-1]]
+data = json.loads(gzip.decompress(raw))   # stats, pain, questions, evidence…`;
+}
+</script>
+</body>
+</html>
