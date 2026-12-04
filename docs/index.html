@@ -72,7 +72,7 @@ tr:hover td{background:#1a2130}
 .vrow.hd{position:sticky;top:0;background:var(--bg3);color:var(--mut);font-weight:600;z-index:2;font-size:12px}
 /* kd bars */
 .mini{font-size:11px;color:var(--mut)}
-.detail{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:10px;max-height:340px;overflow:auto}
+.detail{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:10px;max-height:70vh;overflow:auto}
 .detail h4{margin:10px 0 6px;font-size:14px}
 .detail .full{white-space:pre-wrap;font-size:12.5px;color:#c9d4e3}
 .acc{background:var(--bg3);border:none;color:var(--txt);text-align:left;padding:10px 14px;border-radius:8px;width:100%;margin:4px 0;display:flex;justify-content:space-between;gap:10px}
@@ -125,6 +125,7 @@ pre{background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding
     <button data-v="auto">Autocomplete</button>
     <button data-v="comp">Competitors</button>
     <button data-v="files">Files</button>
+    <button data-v="dl">⬇ Downloads (A–Z)</button>
     <button data-v="api">AI Agent</button>
   </nav>
   <button id="logout">Lock</button>
@@ -160,6 +161,7 @@ pre{background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding
 <div class="mini" id="corpStats" style="margin-bottom:8px"></div>
 <div id="corWrap"><div id="corInner"></div></div>
 <div class="mini" id="corMore" style="margin-top:8px"></div>
+<div id="corDetail" class="detail hidden"></div>
 </section>
 
 <!-- ============ KEYWORD EXPLORER ============ -->
@@ -253,6 +255,18 @@ pre{background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding
 <div id="fileList"></div>
 </section>
 
+<!-- ============ DOWNLOADS ============ -->
+<section id="v-dl" class="view hidden">
+<h2>Downloads — poora data A se Z tak, ek click</h2>
+<div class="sub">Har category ka poora data CSV/JSON mein download karein — browser mein hi banta hai (server pe kuch nahi jata). Bari files (Master Corpus) parts mein aati hain.</div>
+<div class="grid" id="dlGrid"></div>
+<div class="section" style="margin-top:14px">
+<h3>Master Corpus — full 9,630,212 keywords (3 CSV parts)</h3>
+<div class="sub">Har part ~3.2M rows. Teeno download karein = poora corpus.</div>
+<button id="dlAll3" class="dlBtn" style="background:var(--acc)">⬇ Download all 3 parts (full corpus)</button>
+</div>
+</section>
+
 <!-- ============ API ============ -->
 <section id="v-api" class="view hidden">
 <h2>AI-Agent Quick Read (JSON API)</h2>
@@ -334,7 +348,7 @@ $('logout').onclick = () => { sessionStorage.removeItem('uae_pw'); location.relo
 /* ================= boot ================= */
 function boot(){
   renderDash(); renderKw(); renderQ(); renderPain(); renderEv();
-  renderTree(); renderPlat(); renderAr(); renderAc(); renderComp(); renderFiles(); renderApi();
+  renderTree(); renderPlat(); renderAr(); renderAc(); renderComp(); renderFiles(); renderApi(); renderDl();
   corBoot();
 }
 
@@ -344,6 +358,7 @@ $('nav').addEventListener('click', e => {
   document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));
   b.classList.add('on');
   document.querySelectorAll('.view').forEach(v=>v.classList.add('hidden'));
+  S.view = b.dataset.v;
   $('v-'+b.dataset.v).classList.remove('hidden');
   if (b.dataset.v==='kw') setTimeout(syncVS, 30);
 });
@@ -451,7 +466,7 @@ function corDraw(){
   let html = `<div class="vrow hd" style="grid-template-columns:2.6fr .5fr .45fr .45fr .5fr .5fr .8fr .8fr;position:sticky;top:0;z-index:2"><div>Keyword</div><div class="num">Vol</div><div class="num">KD</div><div class="num">CPC</div><div>Emirate</div><div>Type</div><div>Intent</div><div>Sources</div></div>`;
   for (let i=i0;i<i1;i++){
     const r = arr[i];
-    html += `<div class="vrow" style="grid-template-columns:2.6fr .5fr .45fr .45fr .5fr .5fr .8fr .8fr" data-i="${i}"><div title="${esc(r.k)}">${esc(r.k)}</div><div class="num">${r.v?fmt(r.v):'—'}</div><div class="num kd ${kdCls(r.kd)}">${r.kd==null?'—':r.kd}</div><div class="num">${r.cpc!=null?'$'+(+r.cpc).toFixed(2):'—'}</div><div class="mini">${esc(r.e||'—')}</div><div class="mini">${esc(r.st||'—')}</div><div class="mini">${esc(r.it||'—')}</div><div class="mini">${esc(r.s||'')}</div></div>`;
+    html += `<div class="vrow" style="grid-template-columns:2.6fr .5fr .45fr .45fr .5fr .5fr .8fr .8fr;cursor:pointer" data-i="${i}" onclick="KD_.open('${esc(r.k).replace(/'/g,"\\'")}', ${JSON.stringify(r).replace(/'/g,"&#39;")})"><div title="${esc(r.k)}">${esc(r.k)}</div><div class="num">${r.v?fmt(r.v):'—'}</div><div class="num kd ${kdCls(r.kd)}">${r.kd==null?'—':r.kd}</div><div class="num">${r.cpc!=null?'$'+(+r.cpc).toFixed(2):'—'}</div><div class="mini">${esc(r.e||'—')}</div><div class="mini">${esc(r.st||'—')}</div><div class="mini">${esc(r.it||'—')}</div><div class="mini">${esc(r.s||'')}</div></div>`;
   }
   inner.innerHTML = html;
   $('corpStats').innerHTML = `<b>${fmt(arr.length)}</b> rows rendered (of 9,630,212 universe · ${CORP.chunksHit.size}/24 chunks loaded) · scroll for more`;
@@ -463,6 +478,26 @@ async function corBoot(){
   CORP.rows = await loadChunk(0); CORP.chunksHit.add(0);
   CORP.moreChunks = [...Array(24).keys()].slice(1);   // sequential infinite scroll
   corDraw();
+  await mergeLive();  // auto-crawled new keywords (new_kw.bin) — silent, best-effort
+}
+async function mergeLive(){
+  try {
+    const b = await (await fetch('new_kw.bin')).arrayBuffer();
+    const nw = await decryptBin(b, S.pw);
+    if (!Array.isArray(nw) || !nw.length) return;
+    S.liveNew = nw;
+    const now = Date.now();
+    // prepend to corpus rows (as rows with live flag) + update count line
+    const liveRows = nw.map(r => ({k: r.k, v: 0, kd: null, cpc: null, e: null, a: null,
+                                   it: null, st: 'live', q: 0, s: 'L(' + (r.src||'?') + ')'}));
+    CORP.rows = liveRows.concat(CORP.rows);
+    corDraw();
+    const badge = document.createElement('div');
+    badge.className = 'mini';
+    badge.style.cssText = 'margin-top:8px;color:var(--acc2)';
+    badge.textContent = `⚡ ${nw.length} live-crawled keywords merged (auto-updates every 6h)`;
+    $('corMore').before(badge);
+  } catch(e) { /* new_kw.bin optional — skip silently */ }
 }
 /* infinite scroll: when near end, append next chunk (filtered) */
 $('corWrap').addEventListener('scroll', async () => {
@@ -606,20 +641,178 @@ function drawKwPage(){
   $('vsWrap').scrollTop = 0;
 }
 window.kwGo = p => { S.kwPage = Math.max(0,p); drawKwPage(); };
-window.kwDrill = i => {
-  const k = S.kwFiltered[i], d = $('kwDetail');
-  d.classList.remove('hidden');
-  d.innerHTML = `<h4>${esc(k.k)}</h4>
-  <div class="mini">Volume ${fmt(k.v||0)} · KD ${k.kd??'—'} · CPC ${k.cpc!=null?'$'+k.cpc.toFixed(2):'—'} · Intent ${k.i||'—'} · Question ${k.q?'yes':'no'}</div>
-  ${k.p?`<div class="mini">Personas: ${esc(k.p)}</div>`:''}${k.t?`<div class="mini">Topics: ${esc(k.t)}</div>`:''}${k.pw?`<div class="mini">Pain words: ${esc(k.pw)}</div>`:''}
-  <div class="mini">Sources: ${esc(k.s||'')}</div>`;
+/* ================= KEYWORD DETAIL DRAWER (Semrush-style) ================= */
+const KD_ = {
+  open(kw, meta) {
+    // drawer target: visible section's detail div (corpus vs explorer)
+    const d = (S.view === 'corpus') ? ($('corDetail') || $('kwDetail')) : $('kwDetail');
+    d.classList.remove('hidden');
+    d.scrollIntoView({behavior:'smooth', block:'nearest'});
+    d.innerHTML = `<div class="mini" style="color:var(--acc)">loading full details…</div>`;
+    KD_.build(kw, meta).then(h => { d.innerHTML = h; });
+  },
+  async build(kw, meta) {
+    const k = kw.toLowerCase();
+    const toks = k.split(/\s+/).filter(w => w.length > 2);
+    const stem = toks.slice(0, 3).join(' ');
+    // 1) rich record from keywords.bin (135k with metrics)
+    const rich = S.kw.find ? null : null;
+    let rec = meta || null;
+    if (!rec) {
+      // search in S.kw (135k rich keywords, in-memory)
+      const i = S.kw.findIndex(x => x.k === k);
+      if (i >= 0) rec = S.kw[i];
+    }
+    // 2) related cluster: same stem keywords in rich set
+    const related = S.kw.filter(x => x.k !== k && x.k.includes(stem) && toks.some(t => x.k.includes(t)))
+      .sort((a,b) => (b.v||0)-(a.v||0)).slice(0, 25);
+    // 3) questions cluster
+    const qs = S.core.questions.filter(q => q.k.toLowerCase().includes(stem) || toks.some(t => q.k.toLowerCase().includes(t)))
+      .sort((a,b) => (b.v||0)-(a.v||0)).slice(0, 15);
+    // 4) autocomplete suggestions (engines)
+    const ac = S.corp.autocomplete.filter(a => a.s && a.s.toLowerCase().includes(stem)).slice(0, 20);
+    // 5) informational
+    const info = S.corp.informational.filter(f => f.k.toLowerCase().includes(stem)).slice(0, 12);
+    // 6) evidence (complaints) mentioning the keyword
+    const evAll = window._evAll || [];
+    const ev = (await Promise.resolve(evAll)).filter(e => (e.txt||'').toLowerCase().includes(stem) || (e.kw||'') === k).slice(0, 8);
+    // 7) pain topics touching the keyword
+    const pains = S.core.pain.filter(p => (p.top_keywords||'').toLowerCase().includes(stem)).slice(0, 5);
+    // 8) domain phrases
+    const ph = S.corp.phrases.filter(p => (p.ph||'').toLowerCase().includes(stem)).slice(0, 12);
+    // 9) competitors ranking for this kw
+    const comp = S.core.competitors.filter(c => (c.kw||'').toLowerCase() === k).slice(0, 8);
+    // 10) arabic equivalents (same tokens translit-skip: just show total)
+    const metrics = rec || {};
+    const v = metrics.v || 0, kd = metrics.kd, cpc = metrics.cpc;
+    const kdPct = kd==null ? null : Math.round(kd);
+    return `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+      <div>
+        <h4 style="margin:0 0 4px;font-size:16px">${esc(kw)}</h4>
+        <div class="mini">${toks.map(t=>`<span class="tag i">${esc(t)}</span>`).join(' ')}</div>
+      </div>
+      <button onclick="document.getElementById('kwDetail').classList.add('hidden')" style="background:var(--bg3);border:1px solid var(--line);color:var(--mut);border-radius:6px;padding:4px 12px">✕ close</button>
+    </div>
+    <div class="grid" style="margin:10px 0">
+      <div class="card"><div class="l">Volume</div><div class="v">${v?fmt(v):'—'}</div><div class="d">monthly searches</div></div>
+      <div class="card"><div class="l">KD %</div><div class="v">${kdPct==null?'—':kdPct}</div><div class="d">${kdPct==null?'':kdPct<15?'easy':kdPct<30?'medium':'hard'}</div></div>
+      <div class="card"><div class="l">CPC</div><div class="v">${cpc!=null?'$'+(+cpc).toFixed(2):'—'}</div><div class="d">per click</div></div>
+      <div class="card"><div class="l">Intent</div><div class="v" style="font-size:16px">${metrics.i ? esc(metrics.i) : (k.startsWith('how')||k.startsWith('what')||k.startsWith('why')?'question (auto)':'—')}</div><div class="d">${metrics.q?'question flag':''}</div></div>
+      <div class="card"><div class="l">Sources</div><div class="v" style="font-size:14px">${esc(metrics.s || metrics.srcs || 'universe')}</div><div class="d">${metrics.n?metrics.n+' files':''}</div></div>
+      <div class="card"><div class="l">Personas/Topics</div><div class="v" style="font-size:13px">${esc(metrics.p||'—')}<br>${esc(metrics.t||'—')}</div></div>
+    </div>
+    ${related.length?`<h4 style="margin:12px 0 4px">Related keywords cluster (${related.length})</h4>
+    <table><tr><th>Keyword</th><th class="num">Vol</th><th class="num">KD</th><th class="num">CPC</th><th>Intent</th></tr>
+    ${related.map(r=>`<tr style="cursor:pointer" onclick="KD_.open('${esc(r.k).replace(/'/g,"\\'")}')"><td>${esc(r.k)}</td><td class="num">${r.v?fmt(r.v):'—'}</td><td class="num kd ${kdCls(r.kd)}">${r.kd??'—'}</td><td class="num">${r.cpc!=null?'$'+(+r.cpc).toFixed(2):'—'}</td><td class="mini">${esc(r.i||'')}</td></tr>`).join('')}</table>`:''}
+    ${qs.length?`<h4 style="margin:12px 0 4px">Questions (${qs.length})</h4>
+    <table><tr><th>Question</th><th class="num">Vol</th><th class="num">KD</th><th>Persona</th><th>Topic</th></tr>
+    ${qs.map(q=>`<tr><td style="cursor:pointer" onclick="KD_.open('${esc(q.k).replace(/'/g,"\\'")}')">${esc(q.k)}</td><td class="num">${q.v?fmt(q.v):'—'}</td><td class="num kd ${kdCls(q.kd)}">${q.kd??'—'}</td><td class="mini">${esc(q.p||'')}</td><td class="mini">${esc(q.t||'')}</td></tr>`).join('')}</table>`:''}
+    ${ac.length?`<h4 style="margin:12px 0 4px">Autocomplete suggestions (${ac.length})</h4>
+    <div>${ac.map(a=>`<span class="tag ${a.e==='google'?'t':a.e==='bing'?'i':'c'}" title="${esc(a.e)}">${esc(a.s)}</span>`).join(' ')}</div>`:''}
+    ${info.length?`<h4 style="margin:12px 0 4px">Informational long-tails (${info.length})</h4>
+    <div>${info.map(f=>`<span class="tag i">${esc(f.k.slice(0,70))}</span>`).join(' ')}</div>`:''}
+    ${ph.length?`<h4 style="margin:12px 0 4px">Domain phrases — competitor content (${ph.length})</h4>
+    <table><tr><th>Phrase</th><th>Domain</th><th></th></tr>
+    ${ph.map(p=>`<tr><td>${esc(p.ph)}</td><td class="mini">${esc(p.d)}</td><td><a href="${esc(p.url||'#')}" target="_blank" rel="noopener" class="mini" style="color:var(--acc)">open ↗</a></td></tr>`).join('')}</table>`:''}
+    ${comp.length?`<h4 style="margin:12px 0 4px">Competitors ranking (${comp.length})</h4>
+    <table><tr><th>Domain</th><th class="num">Pos</th><th class="num">Traffic</th><th class="num">Vol</th><th class="num">KD</th></tr>
+    ${comp.map(c=>`<tr><td>${esc(c.d)}</td><td class="num">${c.pos}</td><td class="num">${fmt(c.tr||0)}</td><td class="num">${fmt(c.v||0)}</td><td class="num kd ${kdCls(c.kd)}">${c.kd??'—'}</td></tr>`).join('')}</table>`:''}
+    ${pains.length?`<h4 style="margin:12px 0 4px">Pain topics (${pains.length})</h4>
+    <div>${pains.map(p=>`<span class="tag q">${esc(p.topic)} · ${fmt(p.total_volume)}</span>`).join(' ')}</div>`:''}
+    ${ev.length?`<h4 style="margin:12px 0 4px">Real user evidence (${ev.length})</h4>
+    ${ev.map(e=>`<div class="filecard" style="margin:4px 0"><div><div class="nm" style="font-size:12.5px">${esc((e.txt||'').slice(0,180))}</div><div class="ds"><span class="tag n">${e.src}</span> ${e.sub?`<span class="mini">r/${esc(e.sub)}</span>`:''}</div></div>${e.url?`<a href="${esc(e.url)}" target="_blank" rel="noopener" class="mini" style="color:var(--acc)">source ↗</a>`:''}</div>`).join('')}`:''}
+    <div class="mini" style="margin-top:10px">Universe row: ${esc(JSON.stringify(meta||{})).slice(0,220)}</div>`;
+  }
 };
+window.KD_ = KD_;
+window.kwDrill = i => { KD_.open(S.kwFiltered[i].k, S.kwFiltered[i]); };
 ['kwS','kwKD','kwVol','kwInt'].forEach(id => $(id).addEventListener('input', ()=>{ clearTimeout(window._kwt); window._kwt=setTimeout(kwFilter, 240); }));
 ['kwSort','kwPg'].forEach(id => $(id).addEventListener('change', ()=>{ S.kwPage=0; if(id==='kwPg'){} kwFilter(); }));
 function syncVS(){}
 function renderKw(){ kwFilter(); }
 
-/* ================= QUESTIONS ================= */
+/* ================= DOWNLOADS (A-to-Z) ================= */
+function csv(rows, head) {
+  // rows: array of objects (keys match head) OR array of arrays
+  const L = [head.join(',')];
+  for (const r of rows) {
+    const vals = Array.isArray(r) ? r : head.map(h => r[h]);
+    L.push(vals.map(c => {
+      const s = String(c==null?'':c);
+      return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
+    }).join(','));
+  }
+  return new Blob([L.join('\n')], {type:'text/csv'});
+}
+function saveBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 20000);
+}
+function renderDl(){
+  const C = S.core, K = S.kw, P = S.corp;
+  // [label, count, csvHeader, rows] — csvHeader maps short keys to full names
+  const cats = [
+    ['Questions', C.questions.length, ['question','volume','kd','cpc','personas','topics','pain_words','sources'], C.questions],
+    ['Pain topics', C.pain.length, ['topic','keywords','kw_with_volume','total_volume','avg_kd','evidence','top_keywords'], C.pain],
+    ['Evidence', C.evidence.length, ['topic','keyword','subreddit','score','text'], C.evidence],
+    ['Reddit posts', C.reddit_posts.length, ['subreddit','title','score','created','url'], C.reddit_posts],
+    ['Reddit comments', C.reddit_comments.length, ['key','keyword','subreddit','score','url','body'], C.reddit_comments],
+    ['Platform quotes', C.quotes.length, ['platform','topics','url','text'], C.quotes],
+    ['Arabic keywords', C.arabic.length, ['keyword','volume','kd','cpc','seed','source'], C.arabic],
+    ['Autocomplete', P.autocomplete.length, ['query','engine','suggestion'], P.autocomplete],
+    ['Domain phrases', P.phrases.length, ['domain','phrase','url'], P.phrases],
+    ['Informational', P.informational.length, ['keyword','emirate','location','property_type','intent','volume_tier'], P.informational],
+    ['Bedspace', C.bedspace.length, ['keyword','emirate','location','property_type','intent','volume_tier'], C.bedspace],
+    ['Competitors', C.competitors.length, ['domain','keyword','position','volume','kd','cpc','traffic','traffic_share','url'], C.competitors],
+    ['Rich keywords (135K)', K.length, ['keyword','volume','kd','cpc','intent','personas','topics','pain_words','sources'], K],
+    ['Seeds', C.seeds.length, ['seed','n','v'], C.seeds],
+    ['Crawl status', C.crawl.length, ['domain','urls','phrases','status'], C.crawl],
+  ];
+  // short-key -> csv-column mapping (payload uses compact keys)
+  const KEYMAP = {
+    question:'k', keyword:'k', suggestion:'s', phrase:'ph', seed:'seed', engine:'e',
+    query:'q', domain:'d', subreddit:'sub', created:'created', body:'body', text:'text',
+    url:'url', title:'title', key:'key', platform:'p', topics:'t', topic:'topic',
+    volume:'v', kd:'kd', cpc:'cpc', score:'score', pos:'pos', tr:'tr', trp:'trp',
+    personas:'p', pain_words:'pw', sources:'s', n:'n', v:'v', urls:'urls', ph:'ph',
+    st:'st', em:'em', loc:'loc', pt:'pt', i:'i', vt:'vt', kw:'kw', sub:'sub',
+    k:'k', e:'e', s:'s', d:'d', a:'a', it:'it', q:'q', st:'st',
+    keywords:'keywords', kw_with_volume:'kw_with_volume', total_volume:'total_volume',
+    avg_kd:'avg_kd', evidence:'evidence', top_keywords:'top_keywords',
+    emirate:'em', location:'loc', property_type:'pt', intent:'i', volume_tier:'vt',
+    position:'pos', traffic:'tr', traffic_share:'trp', src:'src', flag:'flags'
+  };
+  function objCsv(rows, head) {
+    const L = [head.join(',')];
+    for (const r of rows) {
+      L.push(head.map(h => {
+        const kk = KEYMAP[h] || h;
+        const val = r[kk] != null ? r[kk] : r[h];
+        const s = String(val==null?'':val);
+        return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
+      }).join(','));
+    }
+    return new Blob([L.join('\n')], {type:'text/csv'});
+  }
+  window._dlCats = cats.map(c => [c[0], c[1], () => objCsv(c[3], c[2])]);
+  $('dlGrid').innerHTML = cats.map((c,i)=>`
+    <div class="card" style="display:flex;flex-direction:column;gap:6px">
+      <div><span class="l">${esc(c[0])}</span></div>
+      <div class="v" style="font-size:18px">${fmt(c[1])}</div>
+      <button class="dlBtn" style="padding:6px 10px;font-size:12px" onclick="DLCSV(${i})">⬇ CSV</button>
+    </div>`).join('') + `
+    <div class="card" style="display:flex;flex-direction:column;gap:6px">
+      <div><span class="l">Knowledge tree</span></div>
+      <div class="v" style="font-size:18px">${fmt(S.core.tree.length)}</div>
+      <button class="dlBtn" style="padding:6px 10px;font-size:12px" onclick="DLJSON()">⬇ JSON</button>
+    </div>`;
+  window.DLJSON = () => { saveBlob(new Blob([JSON.stringify(S.core.tree, null, 1)], {type:'application/json'}), 'knowledge_tree.json'); toast('Knowledge tree JSON downloaded'); };
+}
+window.DLCSV = i => { const c = window._dlCats[i]; saveBlob(c[2](), c[0].toLowerCase().replace(/[^a-z0-9]+/g,'_')+'.csv'); toast(c[0]+' CSV downloaded'); };
+$('dlAll3').onclick = () => { document.querySelector('[data-v=corpus]').click(); setTimeout(()=>$('corAll').click(), 300); };
+
 function renderQ(){
   const qs = S.core.questions;
   $('qSub').textContent = `${qs.length.toLocaleString()} question queries from MASTER_QUESTIONS — with volume, KD, CPC, personas, topics, pain words`;
@@ -633,7 +826,7 @@ function drawQ(search){
   const sk = $('qSort').value;
   arr = arr.slice().sort({'-v':(a,b)=>b.v-a.v, 'kd':(a,b)=>(a.kd??999)-(b.kd??999), 'k':(a,b)=>a.k.localeCompare(b.k)}[sk]).slice(0,600);
   $('qTable').innerHTML = `<table><tr><th>Question</th><th class="num">Vol</th><th class="num">KD</th><th class="num">CPC</th><th>Personas</th><th>Topics</th><th>Pain words</th></tr>` +
-    arr.map(q=>`<tr><td>${esc(q.k)}</td><td class="num">${q.v?fmt(q.v):'—'}</td><td class="num kd ${kdCls(q.kd)}">${q.kd??'—'}</td><td class="num">${q.cpc!=null?'$'+q.cpc.toFixed(2):'—'}</td><td class="mini">${esc(q.p||'—')}</td><td class="mini">${esc(q.t||'—')}</td><td class="mini">${esc(q.pw||'—')}</td></tr>`).join('') + `</table>`;
+    arr.map(q=>`<tr style="cursor:pointer" onclick="KD_.open('${esc(q.k).replace(/'/g,"\\'")}')"><td>${esc(q.k)}</td><td class="num">${q.v?fmt(q.v):'—'}</td><td class="num kd ${kdCls(q.kd)}">${q.kd??'—'}</td><td class="num">${q.cpc!=null?'$'+q.cpc.toFixed(2):'—'}</td><td class="mini">${esc(q.p||'—')}</td><td class="mini">${esc(q.t||'—')}</td><td class="mini">${esc(q.pw||'—')}</td></tr>`).join('') + `</table>`;
 }
 
 /* ================= PAIN ================= */

@@ -1,0 +1,53 @@
+name: UAE RE auto-crawler
+on:
+  schedule:
+    - cron: '0 */6 * * *'   # har 6 ghante
+  workflow_dispatch: {}       # manual bhi chal sakta hai
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-crawler
+  cancel-in-progress: true
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+
+      - name: Run crawler (8 public sources)
+        run: |
+          python scripts/auto_crawler.py docs/new_keywords.json
+          echo "---- summary ----"
+          python - <<'EOF'
+          import json
+          rows = json.load(open('docs/new_keywords.json'))
+          print('total new:', len(rows))
+          EOF
+
+      - name: Encrypt to new_kw.bin (AES-CBC, same framing as site)
+        run: |
+          pip install -q cryptography
+          python scripts/encrypt_newkw.py
+        env:
+          UAE_PW: ${{ secrets.UAE_PASSWORD }}
+
+      - name: Commit + push
+        run: |
+          git config user.name "crawler-bot"
+          git config user.email "crawler-bot@users.noreply.github.com"
+          git add docs/new_keywords.json docs/new_kw.bin
+          if git diff --cached --quiet; then
+            echo "no changes — nothing new crawled"
+          else
+            git commit -qm "auto-crawl: $(date -u +%FT%TZ) — new keywords merged"
+            git push
+          fi
