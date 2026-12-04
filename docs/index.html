@@ -211,6 +211,7 @@ pre{background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding
 <h2>Knowledge Tree — Emirate → Area</h2>
 <div class="sub" id="treeSub"></div>
 <div id="treeBox"></div>
+<div id="areaDetail" class="detail hidden"></div>
 </section>
 
 <!-- ============ PLATFORMS ============ -->
@@ -871,10 +872,67 @@ function drawEv(search, src){
 function renderTree(){
   const t = S.core.tree;
   const areas = t.reduce((s,e)=>s+e.areas.length,0), rows = t.reduce((s,e)=>s+e.areas.reduce((x,a)=>x+a.rows,0),0);
-  $('treeSub').textContent = `${t.length} emirates · ${areas} areas · ${fmt(rows)} classified rows (BATCH1+2 files)`;
+  $('treeSub').textContent = `${t.length} emirates · ${areas} areas · ${fmt(rows)} classified rows (BATCH1+2 files) — kisi bhe area pe click karein, poora dossier khulega`;
   $('treeBox').innerHTML = t.map(em=>`<div class="tree"><div class="em">🏛 ${esc(em.emirate)} <span class="mini">— ${em.areas.length} areas, ${fmt(em.areas.reduce((s,a)=>s+a.rows,0))} rows</span></div>
-    ${em.areas.map(a=>`<span class="ar" title="${fmt(a.rows)} rows">${esc(a.area)} <span class="mini">${fmt(a.rows)}</span></span>`).join('')}</div>`).join('');
+    ${em.areas.map(a=>`<span class="ar" style="cursor:pointer" title="${fmt(a.rows)} rows — click for full dossier" onclick="AR_.open('${esc(a.area).replace(/'/g,"\\'")}')">${esc(a.area)} <span class="mini">${fmt(a.rows)}</span></span>`).join('')}</div>`).join('');
+  if (!S.areas) AR_.load();   // background prefetch of dossiers
 }
+/* ================= AREA DETAIL DRAWER ================= */
+const AR_ = {
+  async load(){
+    if (S.areas) return S.areas;
+    try {
+      const b = await (await fetch('areas.bin')).arrayBuffer();
+      S.areas = await decryptBin(b, S.pw);
+    } catch(e) { S.areas = []; }
+    return S.areas;
+  },
+  async open(name){
+    const d = $('areaDetail');
+    d.classList.remove('hidden');
+    d.scrollIntoView({behavior:'smooth', block:'nearest'});
+    d.innerHTML = `<div class="mini" style="color:var(--acc)">loading ${esc(name)} dossier…</div>`;
+    const list = await AR_.load();
+    const a = list.find(x => x.a === name) || list.find(x => x.a.toLowerCase() === name.toLowerCase());
+    if (!a) { d.innerHTML = `<h4>${esc(name)}</h4><div class="mini">dossier not found</div>`; return; }
+    const t = a.top || [];
+    const intents = Object.entries(a.intents||{}).map(([k,v])=>`<span class="tag i">${esc(k)} · ${fmt(v)}</span>`).join(' ');
+    const types = Object.entries(a.types||{}).map(([k,v])=>`<span class="tag n">${esc(k)} · ${fmt(v)}</span>`).join(' ');
+    d.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+      <div>
+        <h4 style="margin:0 0 4px;font-size:16px">${esc(a.a)} <span class="mini">· ${esc(a.em)}</span></h4>
+        <div class="mini">poora area dossier — keywords, volume, KD, intents, questions, evidence, competitor content</div>
+      </div>
+      <button onclick="document.getElementById('areaDetail').classList.add('hidden')" style="background:var(--bg3);border:1px solid var(--line);color:var(--mut);border-radius:6px;padding:4px 12px">✕ close</button>
+    </div>
+    <div class="grid" style="margin:10px 0">
+      <div class="card"><div class="l">Keywords</div><div class="v">${fmt(a.n)}</div><div class="d">is area ko mention karty hvy</div></div>
+      <div class="card"><div class="l">Total volume</div><div class="v">${fmt(a.vol)}</div><div class="d">monthly searches</div></div>
+      <div class="card"><div class="l">Avg KD</div><div class="v">${a.kd??'—'}</div><div class="d">${a.kd==null?'':a.kd<15?'easy':a.kd<30?'medium':'hard'}</div></div>
+      <div class="card"><div class="l">With volume</div><div class="v">${fmt(a.with_vol)}</div><div class="d">scored keywords</div></div>
+      <div class="card"><div class="l">Questions</div><div class="v">${fmt(a.questions)}</div><div class="d">question-intent keywords</div></div>
+      <div class="card"><div class="l">Evidence</div><div class="v">${(a.ev||[]).length + (a.qs||[]).length}</div><div class="d">real user issues</div></div>
+    </div>
+    <h4 style="margin:12px 0 4px">Top keywords by volume (${t.length})</h4>
+    <table><tr><th>Keyword</th><th class="num">Vol</th><th class="num">KD</th><th class="num">CPC</th><th>Intent</th></tr>
+    ${t.slice(0,40).map(r=>`<tr style="cursor:pointer" onclick="KD_.open('${esc(r[0]).replace(/'/g,"\\'")}')"><td>${esc(r[0])}</td><td class="num">${fmt(r[1])}</td><td class="num kd ${kdCls(r[2])}">${r[2]??'—'}</td><td class="num">${r[3]!=null?'$'+(+r[3]).toFixed(2):'—'}</td><td class="mini">${esc(r[4]||'')}</td></tr>`).join('')}</table>
+    ${a.qs&&a.qs.length?`<h4 style="margin:12px 0 4px">Question queries (${a.qs.length})</h4>
+    <table><tr><th>Question</th><th class="num">Vol</th><th class="num">KD</th><th>Persona</th></tr>
+    ${a.qs.map(q=>`<tr style="cursor:pointer" onclick="KD_.open('${esc(q.k).replace(/'/g,"\\'")}')"><td>${esc(q.k)}</td><td class="num">${q.v?fmt(q.v):'—'}</td><td class="num kd ${kdCls(q.kd)}">${q.kd??'—'}</td><td class="mini">${esc(q.p||'')}</td></tr>`).join('')}</table>`:''}
+    ${a.ev&&a.ev.length?`<h4 style="margin:12px 0 4px">Real user evidence — issues &amp; complaints (${a.ev.length})</h4>
+    ${a.ev.map(e=>`<div class="filecard" style="margin:4px 0"><div><div class="nm" style="font-size:12.5px">${esc((e.text||'').slice(0,180))}</div><div class="ds"><span class="tag q">${esc(e.t||'')}</span> <span class="mini">kw: ${esc(e.kw||'')}</span></div></div>${e.url?`<a href="${esc(e.url)}" target="_blank" rel="noopener" class="mini" style="color:var(--acc)">source ↗</a>`:''}</div>`).join('')}`:''}
+    ${a.ph&&a.ph.length?`<h4 style="margin:12px 0 4px">Competitor content phrases (${a.ph.length})</h4>
+    <table><tr><th>Phrase</th><th>Domain</th><th></th></tr>
+    ${a.ph.map(p=>`<tr><td>${esc(p.ph)}</td><td class="mini">${esc(p.d)}</td><td><a href="${esc(p.url||'#')}" target="_blank" rel="noopener" class="mini" style="color:var(--acc)">open ↗</a></td></tr>`).join('')}</table>`:''}
+    <h4 style="margin:12px 0 4px">Intent mix</h4>
+    <div>${intents || '—'}</div>
+    <h4 style="margin:12px 0 4px">Keyword types</h4>
+    <div>${types || '—'}</div>
+    <div class="mini" style="margin-top:10px">⬆ Top keywords pe click karein → keyword drawer (related, questions, autocomplete, competitors) khulega</div>`;
+  }
+};
+window.AR_ = AR_;
 
 /* ================= PLATFORMS ================= */
 function renderPlat(){
