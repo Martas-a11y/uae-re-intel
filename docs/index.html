@@ -91,6 +91,9 @@ tr:hover td{background:#1a2130}
 #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--acc2);color:#fff;padding:10px 22px;border-radius:8px;font-size:13px;z-index:200;opacity:0;transition:opacity .3s}
 code{background:var(--bg3);padding:2px 7px;border-radius:5px;font-size:12px;font-family:ui-monospace,monospace;color:#c8a2ff;word-break:break-all}
 .section{margin-top:26px}
+.tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tblwrap table{min-width:0}
+#kdbins table,#intents table{min-width:560px}
 h3{font-size:15px;margin:14px 0 8px;color:#bcd}
 pre{background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;font-size:11.5px;font-family:ui-monospace,monospace;color:#a8d0ff}
 @media(max-width:720px){.vrow{grid-template-columns:2fr .6fr .6fr .9fr .7fr}.vrow>div:nth-child(7),.vrow>div:nth-child(8){display:none}header{height:auto;flex-wrap:wrap;padding:8px 12px}main{padding:14px 10px 50px}}
@@ -138,8 +141,8 @@ pre{background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding
 <div class="sub">Every number below comes directly from the 56 source files in the Drive folder. Nothing estimated, nothing dropped.</div>
 <div class="grid" id="dgrid"></div>
 
-<div class="section"><h3>Keyword Difficulty distribution (metrics universe)</h3><div id="kdbins"></div></div>
-<div class="section"><h3>Search intent mix</h3><div id="intents"></div></div>
+<div class="section"><h3>Keyword Difficulty distribution (metrics universe)</h3><div class="tblwrap"><div id="kdbins"></div></div></div>
+<div class="section"><h3>Search intent mix</h3><div class="tblwrap"><div id="intents"></div></div></div>
 <div class="section"><h3>Top 15 issues by total search volume</h3><div id="painbars"></div></div>
 <div class="section"><h3>Platform corpora (2M rows each)</h3><div id="platgrid"></div></div>
 <div class="section"><h3>Emirate coverage (rows across BATCH1+2 + corpora)</h3><div id="emgrid"></div></div>
@@ -174,10 +177,9 @@ pre{background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding
   <select id="kwVol"><option value="">Volume: any</option><option value="1000">1,000+</option><option value="10000">10,000+</option><option value="100000">100k+</option></select>
   <select id="kwInt"><option value="">Intent: any</option><option value="i">Informational</option><option value="t">Transactional</option><option value="c">Commercial</option><option value="n">Navigational</option><option value="q">Question</option></select>
   <select id="kwSort"><option value="-v">Sort: Volume ↓</option><option value="v">Volume ↑</option><option value="kd">KD ↑</option><option value="-kd">KD ↓</option><option value="k">A→Z</option></select>
-  <select id="kwPg"><option value="200">200 / page</option><option value="500">500 / page</option></select>
 </div>
 <div id="vsWrap"><div id="vsInner"></div></div>
-<div class="pager" id="kwPager"></div>
+<div class="mini" id="kwPager"></div>
 <div id="kwDetail" class="detail hidden"></div>
 </section>
 
@@ -218,7 +220,7 @@ pre{background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding
 <section id="v-plat" class="view hidden">
 <h2>Platform Corpora</h2>
 <div class="sub" id="platSub"></div>
-<div id="platList"></div>
+<div id="platList" class="tblwrap"></div>
 </section>
 
 <!-- ============ ARABIC ============ -->
@@ -613,7 +615,7 @@ $('corCsv').onclick = () => {
   toast(`CSV downloaded: ${fmt(rows.length)} rows`);
 };
 window.corBoot = corBoot;
-const RH = 34, PAGE = () => +$('kwPg').value;
+const RH = 34, PAGE = () => 1e9;   /* NO pagination — sab rows ek hi virtualized list mein */
 function kwFilter(){
   const s = $('kwS').value.trim().toLowerCase(), kd = $('kwKD').value, vol = +$('kwVol').value || 0, it = $('kwInt').value;
   let arr = S.kw;
@@ -626,22 +628,25 @@ function kwFilter(){
     'kd':(a,b)=>(a.kd??999)-(b.kd??999), '-kd':(a,b)=>(b.kd??-1)-(a.kd??-1), 'k':(a,b)=>a.k.localeCompare(b.k) }[sk];
   S.kwFiltered = arr.slice().sort(cmp);
   S.kwPage = 0;
-  $('kwCount').innerHTML = `Showing <b>${fmt(S.kwFiltered.length)}</b> of ${fmt(S.kw.length)} keywords — virtualized, instant`;
+  $('kwCount').innerHTML = `Showing <b>${fmt(S.kwFiltered.length)}</b> of ${fmt(S.kw.length)} keywords — <b style="color:var(--acc2)">NO pagination</b>, poora list ek hi scroll mein`;
   drawKwPage();
 }
 function drawKwPage(){
-  const arr = S.kwFiltered, per = PAGE(), pg = S.kwPage;
-  const rows = arr.slice(pg*per, pg*per+per);
-  const inner = $('vsInner');
-  inner.style.height = (rows.length*RH + RH) + 'px';
-  inner.innerHTML = `<div class="vrow hd"><div>Keyword</div><div class="num">Volume</div><div class="num">KD</div><div class="num">CPC $</div><div>Intent</div><div>Topics/Pains</div><div>Sources</div><div></div></div>` +
-    rows.map((k,i)=>`<div class="vrow" data-i="${pg*per+i}"><div title="${esc(k.k)}">${esc(k.k)}</div><div class="num">${k.v?fmt(k.v):'—'}</div><div class="num kd ${k.kd==null?'n':kdCls(k.kd)}">${k.kd==null?'—':k.kd}</div><div class="num">${k.cpc!=null?k.cpc.toFixed(2):'—'}</div><div>${k.i?`<span class="tag ${k.q?'q':k.i==='t'?'t':k.i==='c'?'c':k.i==='n'?'n':'i'}">${k.q?'question':k.i==='i'?'info':k.i==='t'?'trans':k.i==='c'?'comm':k.i==='n'?'nav':k.i}</span>`:'—'}</div><div class="mini" title="${esc(k.t||'')} ${esc(k.pw||'')}">${esc((k.t||'').slice(0,26))}${k.pw?' · '+esc(k.pw.slice(0,18)):''}</div><div class="mini">${esc(k.s||'')}</div><div class="mini"><button style="background:none;border:none;color:var(--acc);font-size:11px" onclick="kwDrill(${pg*per+i})">detail</button></div></div>`).join('');
-  // pager
-  const pages = Math.ceil(arr.length/per);
-  $('kwPager').innerHTML = `<button ${pg===0?'disabled':''} onclick="kwGo(0)">⏮</button><button ${pg===0?'disabled':''} onclick="kwGo(${pg-1})">◀</button><span>page ${pg+1} / ${fmt(pages)}</span><button ${pg>=pages-1?'disabled':''} onclick="kwGo(${pg+1})">▶</button><button ${pg>=pages-1?'disabled':''} onclick="kwGo(${pages-1})">⏭</button><span>· rows ${fmt(pg*per+1)}–${fmt(Math.min(arr.length,(pg+1)*per))} of ${fmt(arr.length)}</span>`;
-  $('vsWrap').scrollTop = 0;
+  /* NO pagination — virtual scroll: poori 135K list ek hi scroll mein, sirf visible rows render */
+  const arr = S.kwFiltered;
+  const inner = $('vsInner'), wrap = $('vsWrap');
+  inner.style.height = (arr.length*RH + RH) + 'px';
+  const top = wrap.scrollTop, h = wrap.clientHeight;
+  const i0 = Math.max(0, Math.floor(top/RH)-4), i1 = Math.min(arr.length, Math.ceil((top+h)/RH)+4);
+  let html = `<div class="vrow hd"><div>Keyword</div><div class="num">Volume</div><div class="num">KD</div><div class="num">CPC $</div><div>Intent</div><div>Topics/Pains</div><div>Sources</div><div></div></div>`;
+  for (let i=i0;i<i1;i++){
+    const k = arr[i];
+    html += `<div class="vrow" data-i="${i}"><div title="${esc(k.k)}">${esc(k.k)}</div><div class="num">${k.v?fmt(k.v):'—'}</div><div class="num kd ${k.kd==null?'n':kdCls(k.kd)}">${k.kd==null?'—':k.kd}</div><div class="num">${k.cpc!=null?k.cpc.toFixed(2):'—'}</div><div>${k.i?`<span class="tag ${k.q?'q':k.i==='t'?'t':k.i==='c'?'c':k.i==='n'?'n':'i'}">${k.q?'question':k.i==='i'?'info':k.i==='t'?'trans':k.i==='c'?'comm':k.i==='n'?'nav':k.i}</span>`:'—'}</div><div class="mini" title="${esc(k.t||'')} ${esc(k.pw||'')}">${esc((k.t||'').slice(0,26))}${k.pw?' · '+esc(k.pw.slice(0,18)):''}</div><div class="mini">${esc(k.s||'')}</div><div class="mini"><button style="background:none;border:none;color:var(--acc);font-size:11px" onclick="kwDrill(${i})">detail</button></div></div>`;
+  }
+  inner.innerHTML = html;
+  $('kwPager').innerHTML = `<b style="color:var(--txt)">${fmt(arr.length)}</b> rows · NO pagination · virtualized scroll (rendering ${i1-i0} visible rows)`;
 }
-window.kwGo = p => { S.kwPage = Math.max(0,p); drawKwPage(); };
+let _kwT2; $('vsWrap').addEventListener('scroll', ()=>{ clearTimeout(_kwT2); _kwT2=setTimeout(drawKwPage, 40); });
 /* ================= KEYWORD DETAIL DRAWER (Semrush-style) ================= */
 const KD_ = {
   open(kw, meta) {
@@ -729,7 +734,7 @@ const KD_ = {
 window.KD_ = KD_;
 window.kwDrill = i => { KD_.open(S.kwFiltered[i].k, S.kwFiltered[i]); };
 ['kwS','kwKD','kwVol','kwInt'].forEach(id => $(id).addEventListener('input', ()=>{ clearTimeout(window._kwt); window._kwt=setTimeout(kwFilter, 240); }));
-['kwSort','kwPg'].forEach(id => $(id).addEventListener('change', ()=>{ S.kwPage=0; if(id==='kwPg'){} kwFilter(); }));
+['kwSort'].forEach(id => $(id).addEventListener('change', ()=>{ S.kwPage=0; kwFilter(); }));
 function syncVS(){}
 function renderKw(){ kwFilter(); }
 
@@ -825,10 +830,24 @@ function drawQ(search){
   const s = (search||'').toLowerCase();
   let arr = s ? S.core.questions.filter(q=>q.k.toLowerCase().includes(s)) : S.core.questions;
   const sk = $('qSort').value;
-  arr = arr.slice().sort({'-v':(a,b)=>b.v-a.v, 'kd':(a,b)=>(a.kd??999)-(b.kd??999), 'k':(a,b)=>a.k.localeCompare(b.k)}[sk]).slice(0,600);
-  $('qTable').innerHTML = `<table><tr><th>Question</th><th class="num">Vol</th><th class="num">KD</th><th class="num">CPC</th><th>Personas</th><th>Topics</th><th>Pain words</th></tr>` +
-    arr.map(q=>`<tr style="cursor:pointer" onclick="KD_.open('${esc(q.k).replace(/'/g,"\\'")}')"><td>${esc(q.k)}</td><td class="num">${q.v?fmt(q.v):'—'}</td><td class="num kd ${kdCls(q.kd)}">${q.kd??'—'}</td><td class="num">${q.cpc!=null?'$'+q.cpc.toFixed(2):'—'}</td><td class="mini">${esc(q.p||'—')}</td><td class="mini">${esc(q.t||'—')}</td><td class="mini">${esc(q.pw||'—')}</td></tr>`).join('') + `</table>`;
+  arr = arr.slice().sort({'-v':(a,b)=>b.v-a.v, 'kd':(a,b)=>(a.kd??999)-(b.kd??999), 'k':(a,b)=>a.k.localeCompare(b.k)}[sk]);
+  window._qArr = arr;   /* NO cap — sab 5,940 */
+  drawQVS();
 }
+function drawQVS(){
+  const arr = window._qArr, wrap = $('qTable'), inner = $('qTable');
+  const RHQ = 31, top = wrap.scrollTop, h = wrap.clientHeight || 640;
+  const i0 = Math.max(0, Math.floor(top/RHQ)-4), i1 = Math.min(arr.length, Math.ceil((top+h)/RHQ)+4);
+  let html = `<div style="position:sticky;top:0;background:var(--bg3);z-index:2;display:grid;grid-template-columns:2.6fr .5fr .5fr .5fr .9fr .9fr .9fr;gap:8px;padding:9px 12px;font-size:12px;color:var(--mut);font-weight:600"><div>Question</div><div class="num">Vol</div><div class="num">KD</div><div class="num">CPC</div><div>Personas</div><div>Topics</div><div>Pain words</div></div>`;
+  for (let i=i0;i<i1;i++){
+    const q = arr[i];
+    html += `<div class="vrow" style="cursor:pointer;grid-template-columns:2.6fr .5fr .5fr .5fr .9fr .9fr .9fr" onclick="KD_.open('${esc(q.k).replace(/'/g,"\\'")}')"><div title="${esc(q.k)}">${esc(q.k)}</div><div class="num">${q.v?fmt(q.v):'—'}</div><div class="num kd ${kdCls(q.kd)}">${q.kd??'—'}</div><div class="num">${q.cpc!=null?'$'+q.cpc.toFixed(2):'—'}</div><div class="mini">${esc(q.p||'—')}</div><div class="mini">${esc(q.t||'—')}</div><div class="mini">${esc(q.pw||'—')}</div></div>`;
+  }
+  inner.innerHTML = `<div style="position:relative;height:${arr.length*RHQ+40}px">${html}</div>`;
+  inner.setAttribute('data-vs','q');
+}
+window._qtvs = 0;
+$('qTable').addEventListener('scroll', ()=>{ clearTimeout(window._qtvs); window._qtvs=setTimeout(drawQVS, 40); });
 
 /* ================= PAIN ================= */
 function renderPain(){
@@ -861,12 +880,25 @@ function drawEv(search, src){
   let arr = window._evAll;
   if (src && src!=='all') { const map = {ev:'Reddit evidence', qc:'Platform quote', rp:'Reddit post', rc:'Reddit comment'}; arr = arr.filter(e=>e.src===map[src]); }
   if (s) arr = arr.filter(e => (e.txt+' '+e.t+' '+(e.sub||'')+' '+(e.kw||'')).toLowerCase().includes(s));
-  arr = arr.slice(0, 400);
-  $('evList').innerHTML = arr.map(e=>`<div class="filecard" style="align-items:flex-start">
+  window._evArr = arr;   /* NO cap — sab 2,601 */
+  drawEvVS();
+}
+function drawEvVS(){
+  const arr = window._evArr, wrap = $('evList');
+  const RHE = 86, top = wrap.scrollTop, h = wrap.clientHeight || 680;
+  const i0 = Math.max(0, Math.floor(top/RHE)-3), i1 = Math.min(arr.length, Math.ceil((top+h)/RHE)+3);
+  let html = `<div class="mini" style="padding:6px 2px 10px"><b style="color:var(--txt)">${fmt(arr.length)}</b> items · NO pagination — poora list ek hi scroll mein</div>`;
+  for (let i=i0;i<i1;i++){
+    const e = arr[i];
+    html += `<div class="filecard" style="align-items:flex-start">
     <div><div class="nm">${esc(e.txt.slice(0,140))}</div>
     <div class="ds" style="margin-top:6px"><span class="tag n">${e.src}</span> ${e.t?`<span class="tag i">${esc(e.t)}</span>`:''} ${e.sub?`<span class="mini">r/${esc(e.sub)}</span>`:''} ${e.kw?`<span class="mini">kw: ${esc(e.kw)}</span>`:''}</div></div>
-    <div style="text-align:right"><div class="mini">score ${e.sc??'—'}</div>${e.url?`<a href="${esc(e.url)}" target="_blank" rel="noopener" class="mini" style="color:var(--acc)">source ↗</a>`:''}</div></div>`).join('');
+    <div style="text-align:right"><div class="mini">score ${e.sc??'—'}</div>${e.url?`<a href="${esc(e.url)}" target="_blank" rel="noopener" class="mini" style="color:var(--acc)">source ↗</a>`:''}</div></div>`;
+  }
+  wrap.innerHTML = `<div style="position:relative;height:${arr.length*RHE+50}px">${html}</div>`;
 }
+window._evvs = 0;
+$('evList').addEventListener('scroll', ()=>{ clearTimeout(window._evvs); window._evvs=setTimeout(drawEvVS, 40); });
 
 /* ================= TREE ================= */
 function renderTree(){
@@ -953,10 +985,24 @@ function renderAr(){
 function drawAr(search){
   const s = (search||'').toLowerCase();
   let arr = s ? S.core.arabic.filter(a=>a.k.includes(search)) : S.core.arabic;
-  arr = arr.slice().sort($('arSort').value==='-v' ? (a,b)=>b.v-a.v : (a,b)=>(a.kd??999)-(b.kd??999)).slice(0,500);
-  $('arTable').innerHTML = `<table><tr><th>الكلمة المفتاحية</th><th class="num">Vol</th><th class="num">KD</th><th class="num">CPC</th><th>Seed</th><th>Source</th></tr>` +
-    arr.map(a=>`<tr><td dir="rtl" style="font-size:14px">${esc(a.k)}</td><td class="num">${a.v?fmt(a.v):'—'}</td><td class="num kd ${kdCls(a.kd)}">${a.kd??'—'}</td><td class="num">${a.cpc!=null?'$'+a.cpc.toFixed(2):'—'}</td><td class="mini">${esc(a.seed||'—')}</td><td class="mini">${esc(a.src||'')}</td></tr>`).join('')+'</table>';
+  arr = arr.slice().sort($('arSort').value==='-v' ? (a,b)=>b.v-a.v : (a,b)=>(a.kd??999)-(a.kd??999));
+  window._arArr = arr;   /* NO cap — sab 3,424 */
+  drawArVS();
 }
+function drawArVS(){
+  const arr = window._arArr, wrap = $('arTable');
+  const RHA = 31, top = wrap.scrollTop, h = wrap.clientHeight || 640;
+  const i0 = Math.max(0, Math.floor(top/RHA)-4), i1 = Math.min(arr.length, Math.ceil((top+h)/RHA)+4);
+  let html = `<div class="mini" style="padding:4px 2px 8px"><b style="color:var(--txt)">${fmt(arr.length)}</b> keywords · NO pagination</div>`;
+  html += `<div style="position:sticky;top:0;background:var(--bg3);z-index:2;display:grid;grid-template-columns:2.4fr .5fr .5fr .5fr .9fr .9fr;gap:8px;padding:9px 12px;font-size:12px;color:var(--mut);font-weight:600"><div>الكلمة المفتاحية</div><div class="num">Vol</div><div class="num">KD</div><div class="num">CPC</div><div>Seed</div><div>Source</div></div>`;
+  for (let i=i0;i<i1;i++){
+    const a = arr[i];
+    html += `<div class="vrow" style="grid-template-columns:2.4fr .5fr .5fr .5fr .9fr .9fr"><div dir="rtl" style="font-size:14px" title="${esc(a.k)}">${esc(a.k)}</div><div class="num">${a.v?fmt(a.v):'—'}</div><div class="num kd ${kdCls(a.kd)}">${a.kd??'—'}</div><div class="num">${a.cpc!=null?'$'+a.cpc.toFixed(2):'—'}</div><div class="mini">${esc(a.seed||'—')}</div><div class="mini">${esc(a.src||'')}</div></div>`;
+  }
+  wrap.innerHTML = `<div style="position:relative;height:${arr.length*RHA+70}px">${html}</div>`;
+}
+window._arvs = 0;
+$('arTable').addEventListener('scroll', ()=>{ clearTimeout(window._arvs); window._arvs=setTimeout(drawArVS, 40); });
 
 /* ================= AUTOCOMPLETE ================= */
 function renderAc(){
@@ -973,10 +1019,23 @@ function drawAc(search, engine){
   let arr = S.corp.autocomplete;
   if (engine) arr = arr.filter(a=>a.e===engine);
   if (s) arr = arr.filter(a=>(a.s+' '+a.q).toLowerCase().includes(s));
-  arr = arr.slice(0,500);
-  $('acTable').innerHTML = `<table><tr><th>Query</th><th>Engine</th><th>Suggestion</th></tr>` +
-    arr.map(a=>`<tr><td>${esc(a.q)}</td><td><span class="tag n">${esc(a.e)}</span></td><td>${esc(a.s)}</td></tr>`).join('')+'</table>';
+  window._acArr = arr.slice();   /* NO cap — sab 114,913 */
+  drawAcVS();
 }
+function drawAcVS(){
+  const arr = window._acArr, wrap = $('acTable');
+  const RHC = 31, top = wrap.scrollTop, h = wrap.clientHeight || 640;
+  const i0 = Math.max(0, Math.floor(top/RHC)-4), i1 = Math.min(arr.length, Math.ceil((top+h)/RHC)+4);
+  let html = `<div class="mini" style="padding:4px 2px 8px"><b style="color:var(--txt)">${fmt(arr.length)}</b> suggestions · NO pagination — poora list ek hi scroll mein</div>`;
+  html += `<div style="position:sticky;top:0;background:var(--bg3);z-index:2;display:grid;grid-template-columns:1fr .5fr 1.8fr;gap:8px;padding:9px 12px;font-size:12px;color:var(--mut);font-weight:600"><div>Query</div><div>Engine</div><div>Suggestion</div></div>`;
+  for (let i=i0;i<i1;i++){
+    const a = arr[i];
+    html += `<div class="vrow" style="grid-template-columns:1fr .5fr 1.8fr"><div>${esc(a.q)}</div><div><span class="tag n">${esc(a.e)}</span></div><div>${esc(a.s)}</div></div>`;
+  }
+  wrap.innerHTML = `<div style="position:relative;height:${arr.length*RHC+70}px">${html}</div>`;
+}
+window._acvs = 0;
+$('acTable').addEventListener('scroll', ()=>{ clearTimeout(window._acvs); window._acvs=setTimeout(drawAcVS, 40); });
 
 /* ================= COMPETITORS ================= */
 function renderComp(){
@@ -985,16 +1044,58 @@ function renderComp(){
   const byDom = {};
   comp.forEach(c=>{ byDom[c.d]=(byDom[c.d]||0)+1; });
   $('compGrid').innerHTML = Object.entries(byDom).map(([d,n])=>`<div class="card"><div class="l">${esc(d)}</div><div class="v">${n}</div><div class="d">tracked keywords</div></div>`).join('');
-  const top = comp.slice().sort((a,b)=>b.v-a.v).slice(0,300);
-  $('compTable').innerHTML = `<table><tr><th>Domain</th><th>Keyword</th><th class="num">Pos</th><th class="num">Vol</th><th class="num">KD</th><th class="num">Traffic</th><th>URL</th></tr>` +
-    top.map(c=>`<tr><td class="mini">${esc(c.d)}</td><td>${esc(c.kw)}</td><td class="num">${c.pos}</td><td class="num">${fmt(c.v)}</td><td class="num kd ${kdCls(c.kd)}">${c.kd}</td><td class="num">${fmt(c.tr)}</td><td class="mini">${esc((c.url||'').slice(0,60))}</td></tr>`).join('')+'</table>';
+  const top = comp.slice().sort((a,b)=>b.v-a.v);   /* NO cap — sab 1,500 */
+  window._compArr = top; window._crawlArr = crawl;
+  drawCompVS(); drawCrawlVS();
   const st = {}; crawl.forEach(c=>{ st[c.st]=(st[c.st]||0)+1; });
-  $('crawlTable').innerHTML = `<table><tr><th>Domain</th><th class="num">URLs</th><th class="num">Phrases</th><th>Status</th></tr>` +
-    crawl.slice(0,180).map(c=>`<tr><td class="mini">${esc(c.d)}</td><td class="num">${c.urls}</td><td class="num">${c.ph}</td><td>${c.st==='ok'?'<span class="tag t">ok</span>':c.st==='blocked'?'<span class="tag q">blocked</span>':'<span class="tag n">'+esc(c.st)+'</span>'}</td></tr>`).join('')+`</table><div class="mini" style="margin-top:8px">${Object.entries(st).map(([k,v])=>`${k}: ${v}`).join(' · ')}</div>`;
   const byD = {}; phr.forEach(p=>{ byD[p.d]=(byD[p.d]||0)+1; });
-  const topD = Object.entries(byD).sort((a,b)=>b[1]-a[1]).slice(0,25);
-  $('phrTable').innerHTML = `<table><tr><th>Domain</th><th class="num">Phrases</th></tr>${topD.map(([d,n])=>`<tr><td class="mini">${esc(d)}</td><td class="num">${n.toLocaleString()}</td></tr>`).join('')}</table><div class="mini" style="margin-top:6px">full 83,777 phrases live in corpus.bin for agents</div>`;
+  const topD = Object.entries(byD).sort((a,b)=>b[1]-a[1]);   /* NO cap — sab domains */
+  window._phrArr = topD;
+  drawPhrVS();
 }
+function drawCompVS(){
+  const arr = window._compArr, wrap = $('compTable');
+  const RH1 = 31, top = wrap.scrollTop, h = wrap.clientHeight || 560;
+  const i0 = Math.max(0, Math.floor(top/RH1)-4), i1 = Math.min(arr.length, Math.ceil((top+h)/RH1)+4);
+  let html = `<div class="mini" style="padding:4px 2px 8px"><b style="color:var(--txt)">${fmt(arr.length)}</b> tracked keywords · NO pagination</div>`;
+  html += `<div style="position:sticky;top:0;background:var(--bg3);z-index:2;display:grid;grid-template-columns:.9fr 1.8fr .4fr .5fr .4fr .5fr 1.4fr;gap:8px;padding:9px 12px;font-size:12px;color:var(--mut);font-weight:600"><div>Domain</div><div>Keyword</div><div class="num">Pos</div><div class="num">Vol</div><div class="num">KD</div><div class="num">Traffic</div><div>URL</div></div>`;
+  for (let i=i0;i<i1;i++){
+    const c = arr[i];
+    html += `<div class="vrow" style="grid-template-columns:.9fr 1.8fr .4fr .5fr .4fr .5fr 1.4fr"><div class="mini">${esc(c.d)}</div><div title="${esc(c.kw)}">${esc(c.kw)}</div><div class="num">${c.pos}</div><div class="num">${fmt(c.v)}</div><div class="num kd ${kdCls(c.kd)}">${c.kd}</div><div class="num">${fmt(c.tr)}</div><div class="mini">${esc((c.url||'').slice(0,60))}</div></div>`;
+  }
+  wrap.innerHTML = `<div style="position:relative;height:${arr.length*RH1+70}px">${html}</div>`;
+}
+window._cmpvs = 0;
+$('compTable').addEventListener('scroll', ()=>{ clearTimeout(window._cmpvs); window._cmpvs=setTimeout(drawCompVS, 40); });
+function drawCrawlVS(){
+  const arr = window._crawlArr, wrap = $('crawlTable');
+  const RH2 = 31, top = wrap.scrollTop, h = wrap.clientHeight || 420;
+  const i0 = Math.max(0, Math.floor(top/RH2)-4), i1 = Math.min(arr.length, Math.ceil((top+h)/RH2)+4);
+  const st = {}; arr.forEach(c=>{ st[c.st]=(st[c.st]||0)+1; });
+  let html = `<div class="mini" style="padding:4px 2px 8px"><b style="color:var(--txt)">${fmt(arr.length)}</b> domains · ${Object.entries(st).map(([k,v])=>`${k}: ${v}`).join(' · ')} · NO pagination</div>`;
+  html += `<div style="position:sticky;top:0;background:var(--bg3);z-index:2;display:grid;grid-template-columns:1.6fr .5fr .5fr .6fr;gap:8px;padding:9px 12px;font-size:12px;color:var(--mut);font-weight:600"><div>Domain</div><div class="num">URLs</div><div class="num">Phrases</div><div>Status</div></div>`;
+  for (let i=i0;i<i1;i++){
+    const c = arr[i];
+    html += `<div class="vrow" style="grid-template-columns:1.6fr .5fr .5fr .6fr"><div class="mini">${esc(c.d)}</div><div class="num">${c.urls}</div><div class="num">${c.ph}</div><div>${c.st==='ok'?'<span class="tag t">ok</span>':c.st==='blocked'?'<span class="tag q">blocked</span>':'<span class="tag n">'+esc(c.st)+'</span>'}</div></div>`;
+  }
+  wrap.innerHTML = `<div style="position:relative;height:${arr.length*RH2+70}px">${html}</div>`;
+}
+window._crwvs = 0;
+$('crawlTable').addEventListener('scroll', ()=>{ clearTimeout(window._crwvs); window._crwvs=setTimeout(drawCrawlVS, 40); });
+function drawPhrVS(){
+  const arr = window._phrArr, wrap = $('phrTable');
+  const RH3 = 31, top = wrap.scrollTop, h = wrap.clientHeight || 420;
+  const i0 = Math.max(0, Math.floor(top/RH3)-4), i1 = Math.min(arr.length, Math.ceil((top+h)/RH3)+4);
+  let html = `<div class="mini" style="padding:4px 2px 8px"><b style="color:var(--txt)">${fmt(arr.length)}</b> domains · full 83,777 phrases live in corpus.bin for agents · NO pagination</div>`;
+  html += `<div style="position:sticky;top:0;background:var(--bg3);z-index:2;display:grid;grid-template-columns:2.5fr .8fr;gap:8px;padding:9px 12px;font-size:12px;color:var(--mut);font-weight:600"><div>Domain</div><div class="num">Phrases</div></div>`;
+  for (let i=i0;i<i1;i++){
+    const [d,n] = arr[i];
+    html += `<div class="vrow" style="grid-template-columns:2.5fr .8fr"><div class="mini">${esc(d)}</div><div class="num">${n.toLocaleString()}</div></div>`;
+  }
+  wrap.innerHTML = `<div style="position:relative;height:${arr.length*RH3+70}px">${html}</div>`;
+}
+window._phrvs = 0;
+$('phrTable').addEventListener('scroll', ()=>{ clearTimeout(window._phrvs); window._phrvs=setTimeout(drawPhrVS, 40); });
 
 /* ================= FILES ================= */
 function renderFiles(){
