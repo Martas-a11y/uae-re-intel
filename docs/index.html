@@ -108,7 +108,7 @@ pre{background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding
     <input id="pw" type="password" placeholder="Access password" autofocus>
     <button id="go">Unlock Database</button>
     <div id="loginErr"></div>
-    <div id="ldg" class="hidden" style="color:var(--mut);font-size:12px;margin-top:10px">Decrypting… first load may take ~10s</div>
+    <div id="ldg" class="hidden" style="color:var(--mut);font-size:12px;margin-top:10px">Decrypting… key-cache se ~2-4s</div>
   </div>
 </div>
 
@@ -303,9 +303,26 @@ async function deriveKey(password, salt, iter) {
   return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:iter, hash:'SHA-256'}, base,
     {name:'AES-CBC', length:256}, false, ['decrypt']);
 }
+/* KEY-CACHE: one PBKDF2 per unique (salt,mode) — 31 file-decrypts ab 1-2 derivations me */
+const _kc = {};   // saltHex -> {cbc: key, ctr: key}
+function _saltHex(buf){ const s = new Uint8Array(buf, 4, 16); return [...s].map(b=>b.toString(16).padStart(2,'0')).join(''); }
+async function getCBCKey(buf, password){
+  const h = _saltHex(buf);
+  if (!_kc[h]) _kc[h] = {};
+  if (!_kc[h].cbc) _kc[h].cbc = await deriveKey(password, new Uint8Array(buf, 4, 16), 120000);
+  return _kc[h].cbc;
+}
+async function getCTRKey(buf, password){
+  const h = _saltHex(buf);
+  if (!_kc[h]) _kc[h] = {};
+  if (!_kc[h].ctr) _kc[h].ctr = await crypto.subtle.deriveKey({name:'PBKDF2', salt:new Uint8Array(buf,4,16), iterations:120000, hash:'SHA-256'},
+    await crypto.subtle.importKey('raw', te.encode(password), 'PBKDF2', false, ['deriveKey']),
+    {name:'AES-CTR', length:256}, false, ['decrypt']);
+  return _kc[h].ctr;
+}
 async function decryptBin(buf, password) {
-  const salt = new Uint8Array(buf, 4, 16), iv = new Uint8Array(buf, 20, 16);
-  const key = await deriveKey(password, salt, 120000);
+  const iv = new Uint8Array(buf, 20, 16);
+  const key = await getCBCKey(buf, password);
   const ct = new Uint8Array(buf, 36);
   const pt = await crypto.subtle.decrypt({name:'AES-CBC', iv}, key, ct);
   const gz = new Uint8Array(pt);
@@ -327,11 +344,14 @@ $('go').onclick = async () => {
   const pw = $('pw').value;
   if (!pw) return;
   $('go').disabled = true; $('loginErr').textContent=''; $('ldg').classList.remove('hidden');
+  $('ldg').textContent = '1/2 — files laa rahe hain…';
   try {
-    const [b1, b2, b3] = await Promise.all([fetch('core.bin'), fetch('keywords.bin'), fetch('corpus.bin')]);
+    const [b1, b2, b3, b4] = await Promise.all([fetch('core.bin'), fetch('keywords.bin'), fetch('corpus.bin'), fetch('areas.bin')]);
+    $('ldg').textContent = '2/2 — decrypt (key-cache se fast)…';
     S.core = await decryptBin(await b1.arrayBuffer(), pw);
     S.kw   = await decryptBin(await b2.arrayBuffer(), pw);
     S.corp = await decryptBin(await b3.arrayBuffer(), pw);
+    S.areas = await decryptBin(await b4.arrayBuffer(), pw).catch(()=>null);   // prefetch areas — dossier instant
     S.pw = pw;
     sessionStorage.setItem('uae_pw', pw);
     $('login').style.display='none'; $('app').style.display='block';
@@ -350,8 +370,12 @@ $('logout').onclick = () => { sessionStorage.removeItem('uae_pw'); location.relo
 
 /* ================= boot ================= */
 function boot(){
-  renderDash(); renderKw(); renderQ(); renderPain(); renderEv();
+  /* one-time indices for instant drawer lookups */
+  S.kwKx = new Map(S.kw.map((r,i)=>[r.k, i]));            // 135K rich-set: keyword -> idx
+  S.qKx  = new Map(S.core.questions.map((q)=>[q.k, q]));  // questions by exact kw
+  renderDash(); renderKw(); renderQ(); renderPain(); renderEv();   // renderEv sets window._evAll (drawer depends on it)
   renderTree(); renderPlat(); renderAr(); renderAc(); renderComp(); renderFiles(); renderApi(); renderDl();
+  AR_.load();      /* areas.bin PREFETCH — area click pe dossier instant, no fetch-miss */
   corBoot();
 }
 
@@ -420,11 +444,8 @@ function renderDash(){
 /* ================= MASTER CORPUS (9.63M, chunk-on-demand virtual scroll) ================= */
 const CORP = { loaded:{}, uidx:null, rows:[], chunksHit:new Set(), sortKey:'-v', em:'', ty:'', it:'' , totalShown:0};
 async function decryptCTRBin(buf, password){
-  const salt = new Uint8Array(buf, 4, 16), iv = new Uint8Array(buf, 20, 16);
-  const base = await crypto.subtle.importKey('raw', te.encode(password), 'PBKDF2', false, ['deriveKey']);
-  const key = await crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:120000, hash:'SHA-256'}, base,
-    {name:'AES-CTR', length:256}, false, ['decrypt']);
-  // WebCrypto AES-CTR needs {counter, length} — counter as 16-byte ArrayBuffer
+  const iv = new Uint8Array(buf, 20, 16);
+  const key = await getCTRKey(buf, password);
   const pt = await crypto.subtle.decrypt({name:'AES-CTR', counter: iv, length: 64}, key, new Uint8Array(buf, 36));
   const ds = new DecompressionStream('gzip');
   const stream = new Blob([new Uint8Array(pt)]).stream().pipeThrough(ds);
@@ -469,7 +490,7 @@ function corDraw(){
   let html = `<div class="vrow hd" style="grid-template-columns:2.6fr .5fr .45fr .45fr .5fr .5fr .8fr .8fr;position:sticky;top:0;z-index:2"><div>Keyword</div><div class="num">Vol</div><div class="num">KD</div><div class="num">CPC</div><div>Emirate</div><div>Type</div><div>Intent</div><div>Sources</div></div>`;
   for (let i=i0;i<i1;i++){
     const r = arr[i];
-    html += `<div class="vrow" style="grid-template-columns:2.6fr .5fr .45fr .45fr .5fr .5fr .8fr .8fr;cursor:pointer" data-i="${i}" onclick="KD_.open('${esc(r.k).replace(/'/g,"\\'")}', ${JSON.stringify(r).replace(/'/g,"&#39;")})"><div title="${esc(r.k)}">${esc(r.k)}</div><div class="num">${r.v?fmt(r.v):'—'}</div><div class="num kd ${kdCls(r.kd)}">${r.kd==null?'—':r.kd}</div><div class="num">${r.cpc!=null?'$'+(+r.cpc).toFixed(2):'—'}</div><div class="mini">${esc(r.e||'—')}</div><div class="mini">${esc(r.st||'—')}</div><div class="mini">${esc(r.it||'—')}</div><div class="mini">${esc(r.s||'')}</div></div>`;
+    html += `<div class="vrow" style="grid-template-columns:2.6fr .5fr .45fr .45fr .5fr .5fr .8fr .8fr;cursor:pointer" data-i="${i}"><div title="${esc(r.k)}">${esc(r.k)}</div><div class="num">${r.v?fmt(r.v):'—'}</div><div class="num kd ${kdCls(r.kd)}">${r.kd==null?'—':r.kd}</div><div class="num">${r.cpc!=null?'$'+(+r.cpc).toFixed(2):'—'}</div><div class="mini">${esc(r.e||'—')}</div><div class="mini">${esc(r.st||'—')}</div><div class="mini">${esc(r.it||'—')}</div><div class="mini">${esc(r.s||'')}</div></div>`;
   }
   inner.innerHTML = html;
   $('corpStats').innerHTML = `<b>${fmt(arr.length)}</b> rows rendered (of 9,630,212 universe · ${CORP.chunksHit.size}/24 chunks loaded) · scroll for more`;
@@ -614,6 +635,11 @@ $('corCsv').onclick = () => {
   a.download = `uae_master_corpus_${rows.length}.csv`; a.click();
   toast(`CSV downloaded: ${fmt(rows.length)} rows`);
 };
+/* corpus row click — delegated, JSON-attr break fix */
+$('corInner').addEventListener('click', e => {
+  const row = e.target.closest('.vrow'); if (!row || row.classList.contains('hd') || row.dataset.i==null) return;
+  const r = CORP.rows[+row.dataset.i]; if (r) KD_.open(r.k, r);
+});
 window.corBoot = corBoot;
 const RH = 34, PAGE = () => 1e9;   /* NO pagination — sab rows ek hi virtualized list mein */
 function kwFilter(){
@@ -661,15 +687,14 @@ const KD_ = {
     const k = kw.toLowerCase();
     const toks = k.split(/\s+/).filter(w => w.length > 2);
     const stem = toks.slice(0, 3).join(' ');
-    // 1) rich record from keywords.bin (135k with metrics)
-    const rich = S.kw.find ? null : null;
+    // 1) rich record from keywords.bin (135k with metrics) — O(1) Map lookup
     let rec = meta || null;
-    if (!rec) {
-      // search in S.kw (135k rich keywords, in-memory)
-      const i = S.kw.findIndex(x => x.k === k);
-      if (i >= 0) rec = S.kw[i];
+    if (!rec || rec.v==null && rec.kd==null) {
+      const ri = S.kwKx && S.kwKx.get(k);
+      if (ri != null) rec = Object.assign({}, S.kw[ri], meta || {});
     }
-    // 2) related cluster: same stem keywords in rich set
+    if (!rec) rec = {k: k, v: 0};   // universe row bina metrics — drawer phir bhi full cluster dikhayega
+    // 2) related cluster: same stem keywords in rich set (Map-accelerated, still full scan on 135K = fast)
     const related = S.kw.filter(x => x.k !== k && x.k.includes(stem) && toks.some(t => x.k.includes(t)))
       .sort((a,b) => (b.v||0)-(a.v||0)).slice(0, 25);
     // 3) questions cluster
@@ -681,7 +706,7 @@ const KD_ = {
     const info = S.corp.informational.filter(f => f.k.toLowerCase().includes(stem)).slice(0, 12);
     // 6) evidence (complaints) mentioning the keyword
     const evAll = window._evAll || [];
-    const ev = (await Promise.resolve(evAll)).filter(e => (e.txt||'').toLowerCase().includes(stem) || (e.kw||'') === k).slice(0, 8);
+    const ev = evAll.filter(e => (e.txt||'').toLowerCase().includes(stem) || (e.kw||'') === k).slice(0, 8);
     // 7) pain topics touching the keyword
     const pains = S.core.pain.filter(p => (p.top_keywords||'').toLowerCase().includes(stem)).slice(0, 5);
     // 8) domain phrases
@@ -924,9 +949,13 @@ const AR_ = {
     d.classList.remove('hidden');
     d.scrollIntoView({behavior:'smooth', block:'nearest'});
     d.innerHTML = `<div class="mini" style="color:var(--acc)">loading ${esc(name)} dossier…</div>`;
-    const list = await AR_.load();
-    const a = list.find(x => x.a === name) || list.find(x => x.a.toLowerCase() === name.toLowerCase());
-    if (!a) { d.innerHTML = `<h4>${esc(name)}</h4><div class="mini">dossier not found</div>`; return; }
+    let list = (await AR_.load()) || [];
+    if (!list.length) { try { list = await AR_.load(); } catch(e){} }   // retry once (fetch-miss guard)
+    const nl = name.toLowerCase();
+    const a = list.find(x => x.a === name)
+           || list.find(x => x.a.toLowerCase() === nl)
+           || list.find(x => x.a.toLowerCase().includes(nl) || nl.includes(x.a.toLowerCase()));  // partial
+    if (!a) { d.innerHTML = `<h4>${esc(name)}</h4><div class="mini">area dossier me nahi mila — keyword drawer se poora data kholen: upar keyword pe click karein</div>`; return; }
     const t = a.top || [];
     const intents = Object.entries(a.intents||{}).map(([k,v])=>`<span class="tag i">${esc(k)} · ${fmt(v)}</span>`).join(' ');
     const types = Object.entries(a.types||{}).map(([k,v])=>`<span class="tag n">${esc(k)} · ${fmt(v)}</span>`).join(' ');
